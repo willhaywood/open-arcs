@@ -155,8 +155,8 @@ describe('the Partisan in Act III, read', () => {
     const faces = fateFaces('partisan', sheet).map((f) => [f.label, f.art.replace(/^.*game-assets\//, ''), f.note])
     expect(faces.slice(0, 7)).toEqual([
       ['Objective', 'f06/f06-24b.webp', undefined],
-      ['Fate card', 'fate/fate06.webp', undefined],
       ['Setup', 'f06/f06-24a.webp', undefined],
+      ['Fate card', 'fate/fate06.webp', undefined],
       ['Sower of Division', 'f06/f06-25.webp', 'held by red'],
       ["People's Hero", 'f06/f06-17.webp', 'held by red'],
       ['Partisan Seizing', 'f06/f06-16.webp', 'a law in force for every player'],

@@ -102,6 +102,8 @@ export interface FateSheet {
   /** The act the sheet is read for: in Act II, a fate kept from Act I has that act's cards. */
   readonly act: Act
   readonly name: string
+  /** How many play, which says where the marker starts in an act still to come. */
+  readonly players: number
   readonly objective: string
   /**
    * The space the objective marker stands on. 0 is complete. Undefined for a fate not built for
@@ -112,6 +114,8 @@ export interface FateSheet {
   /** The space it started on, by player count. Undefined where there is no marker. */
   readonly start: number | undefined
   readonly standing: Standing | undefined
+  /** Whether the act's objective was completed, once its Resolution card has said. Absent before. */
+  readonly ended?: boolean
   /** The cards its setup gave: the act's, and for a kept fate Act I's below them. */
   readonly cards: readonly FateCard[]
   /** The Believer's Faithful stack, top first: the cards Teach has still to attach. Absent for any other fate. */
@@ -210,6 +214,28 @@ const START: Readonly<Record<Act, Readonly<Partial<Record<FateId, Readonly<Recor
   },
 }
 
+/**
+ * Where a fate's marker starts in an act, by the number of players. Undefined for an act it has no
+ * marker in: before the one it is drawn for, and Act III for a fate kept into it.
+ */
+export const startsFrom = (fate: FateId, act: Act): Readonly<Record<number, number>> | undefined => START[act][fate]
+
+/** When a card of a fate comes to it, or into the game for it, in an act. */
+export type Comes = 'setup' | 'during' | 'completed' | 'failed' | 'either'
+
+/**
+ * The same, from a card's `when` in the fate's entry (`FATE`): at the act's setup, which is what no
+ * `when` means, in play, or at the act's end by how the objective went. `either` comes whichever way
+ * it went, which some do only on a condition the words give.
+ */
+export function comes(when: string | undefined): Comes {
+  if (when === undefined || /\bsetup\b/.test(when)) return 'setup'
+  if (!/\bend of Act I/.test(when)) return 'during'
+  const completed = /\bcomplete\b/.test(when)
+  const failed = /\bfailed\b|\bif not\b/.test(when)
+  return completed === failed ? 'either' : completed ? 'completed' : 'failed'
+}
+
 function whereIs(state: GameState, id: string): Pick<FateCard, 'holder' | 'where'> {
   const loreHolder = state.factions.find((f) => hasLore(state, f, id))
   if (loreHolder !== undefined) return { holder: loreHolder, where: `held by ${loreHolder}` }
@@ -247,17 +273,21 @@ export function fateSheet(state: GameState, faction: FactionId): FateSheet | und
   const start = built && !(act === 3 && START[3][fate] === undefined) ? (START[act][fate]?.[state.factions.length] ?? 0) : undefined
   const faith = fate === 'believer' ? faithInForce(state) : undefined
   const economy = economyOf(state)
+  const resolution = resolutionOf(state, faction, act)
   return {
     faction,
     fate,
     act,
     name: FATE[fate].name,
+    players: state.factions.length,
     objective: built ? (info.objective ?? 'not built yet') : 'not built yet',
     // Before setup has placed the marker it stands where it will start.
     left: start === undefined ? undefined : (objectiveOf(state, faction) ?? start),
     ...(grand === undefined ? {} : { grand }),
     start,
     standing: standing(state, faction),
+    // The fate for the next act may be chosen by now, and the Resolution was the last one's.
+    ...(resolution?.fate !== fate ? {} : { ended: resolution.completed }),
     cards: [...new Set([...info.cards, ...earlierActs(fate, act).flatMap((e) => e.cards)])].map((id) => {
       const card = courtCard(id)
       return { id, name: card.name, kind: card.kind === 'lore' ? 'lore' : 'guild', ...whereIs(state, id) }

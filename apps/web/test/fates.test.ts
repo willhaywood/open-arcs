@@ -45,6 +45,7 @@ import {
   campaignOptions,
   campaignState,
   fateEdictsInForce,
+  fateInfo,
   fatesForSeats,
   gardens,
   greenPlanets,
@@ -508,8 +509,9 @@ describe('the Admiral kept for Act II', () => {
     expect(readInFull('admiral', 2)).toBe(true)
     expect(faces(2)).toEqual([
       ['Objective', 'f07/f07-12b.webp', undefined],
-      ['Fate card', 'fate/fate07.webp', undefined],
       ['Setup', 'f07/f07-12a.webp', undefined],
+      ['Resolution', 'f07/f07-14.webp', undefined],
+      ['Fate card', 'fate/fate07.webp', undefined],
       ['Command Chaos', 'f07/f07-13.webp', 'into the Court at the setup of Act II'],
       // What the Resolution card does, completed and failed.
       ['Mass Uprising', 'f07/f07-17.webp', 'into the Court at the end of Act II, with the objective complete'],
@@ -542,13 +544,18 @@ describe('the Steward kept for Act II', () => {
     const sheet = fateSheet(steward(), 'blue')
     expect(sheet).toMatchObject({ act: 2, objective: 'Expand the Empire', left: 15, start: 22 })
     const faces = fateFaces('steward', sheet).map((f) => [f.label, f.art.replace(/^.*game-assets\//, '')])
-    expect(faces.slice(0, 6)).toEqual([
+    expect(faces.slice(0, 5)).toEqual([
       ['Objective', 'f01/f01-12b.webp'],
-      ['Fate card', 'fate/fate01.webp'],
       ['Setup', 'f01/f01-12a.webp'],
+      ['Resolution', 'f01/f01-14.webp'],
+      ['Fate card', 'fate/fate01.webp'],
       ['Imperial Quorum', 'f01/f01-13.webp'],
+    ])
+    // After what its Resolution card brings.
+    expect(faces.slice(-3)).toEqual([
       ['Imperial Authority', 'f01/f01-02.webp'],
       ['Dealmakers', 'f01/f01-03.webp'],
+      ['Imperial Protectors', 'f01/f01-08.webp'],
     ])
     const html = renderToStaticMarkup(createElement(PlayerBoards, { state: steward(), current: 'blue' }))
     expect(html).toContain('7/22')
@@ -570,10 +577,11 @@ describe('the Partisan kept for Act II', () => {
     expect(sheet).toMatchObject({ act: 2, objective: 'Show Your Leadership', left: 7, start: 12 })
     const faces = fateFaces('partisan', sheet).map((f) => [f.label, f.art.replace(/^.*game-assets\//, ''), f.note])
     const [won, lost] = ['of Act II, with the objective complete', 'of Act II, with the objective failed']
-    expect(faces.slice(0, 11)).toEqual([
+    expect(faces.slice(0, 12)).toEqual([
       ['Objective', 'f06/f06-15b.webp', undefined],
-      ['Fate card', 'fate/fate06.webp', undefined],
       ['Setup', 'f06/f06-15a.webp', undefined],
+      ['Resolution', 'f06/f06-18.webp', undefined],
+      ['Fate card', 'fate/fate06.webp', undefined],
       ["People's Hero", 'f06/f06-17.webp', 'held by red'],
       ['Partisan Seizing', 'f06/f06-16.webp', 'a law in force for every player'],
       ['Guilds Decry Terror', 'f06/f06-19.webp', `an edict in the rules booklet from the end ${won}`],
@@ -611,16 +619,17 @@ describe('the Advocate kept for Act II', () => {
     const sheet = fateSheet(advocate(), 'white')
     expect(sheet).toMatchObject({ act: 2, objective: 'Connect with the Guilds', left: 7, start: 12 })
     const faces = fateFaces('advocate', sheet).map((f) => [f.label, f.art.replace(/^.*game-assets\//, ''), f.note])
-    expect(faces.slice(0, 5)).toEqual([
+    expect(faces.slice(0, 6)).toEqual([
       ['Objective', 'f04/f04-12b.webp', undefined],
-      ['Fate card', 'fate/fate04.webp', undefined],
       ['Setup', 'f04/f04-12a.webp', undefined],
+      ['Resolution', 'f04/f04-15.webp', undefined],
+      ['Fate card', 'fate/fate04.webp', undefined],
       ["Advocate's Demand", 'f04/f04-13.webp', 'an edict in the rules booklet'],
       ['Guild Negotiations', 'f04/f04-14.webp', 'a rule of the Summit, for every player'],
     ])
     // What the Resolution card does, completed and failed.
     const completed = 'into the Court at the end of Act II, with the objective complete'
-    expect(faces.slice(5, 12)).toEqual([
+    expect(faces.slice(6, 13)).toEqual([
       ['Guild Fair', 'f04/f04-16.webp', completed],
       ['Material Guildmasters', 'f04/f04-17.webp', completed],
       ['Fuel Guildmasters', 'f04/f04-18.webp', completed],
@@ -688,8 +697,8 @@ describe('the Caretaker kept for Act II', () => {
     const faces = (act: Act) => fateFaces('caretaker', undefined, act).map((f) => [f.label, f.art.replace(/^.*game-assets\//, ''), f.note])
     expect(faces(3).slice(0, 4)).toEqual([
       ['Objective', 'f05/f05-20b.webp', undefined],
-      ['Fate card', 'fate/fate05.webp', undefined],
       ['Setup', 'f05/f05-20a.webp', undefined],
+      ['Fate card', 'fate/fate05.webp', undefined],
       ['Golems Sate Their Appetite', 'f05/f05-21.webp', 'an edict in the rules booklet'],
     ])
     // Then what the acts before gave it, less what went into the Court.
@@ -732,10 +741,11 @@ describe('the Believer kept for Act II', () => {
     expect(sheet).toMatchObject({ act: 2, objective: 'Develop the Ideals of your Faith', left: 11, start: 16, doctrine: 'Wisdom' })
     const faces = fateFaces('believer', sheet).map((f) => [f.label, art(f.art), f.note])
     const failed = 'from the end of Act II, with the objective failed, in place of'
-    expect(faces.slice(0, 10)).toEqual([
+    expect(faces.slice(0, 11)).toEqual([
       ['Objective', 'f08/f08-20b.webp', undefined],
-      ['Fate card', 'fate/fate08.webp', undefined],
       ['Setup', 'f08/f08-20a.webp', undefined],
+      ['Resolution', 'f08/f08-24.webp', undefined],
+      ['Fate card', 'fate/fate08.webp', undefined],
       ['Doctrinal Faith', 'f08/f08-23.webp', 'a law in force for every player'],
       ['Repressed Faith', 'f08/f08-28.webp', `a law in force for every player ${failed} Doctrinal Faith`],
       ['Doctrine', 'f08/f08-22b.webp', 'Wisdom, until Set Doctrine turns it over'],
@@ -796,10 +806,11 @@ describe('the Magnate kept for Act II', () => {
     expect(sheet).toMatchObject({ act: 2, objective: 'Corner the Market', left: 9, start: 12 })
     const open = 'for whoever has more than half of its resource in play, as the Edicts resolve'
     const faces = fateFaces('magnate', sheet).map((f) => [f.label, art(f.art), f.note])
-    expect(faces.slice(0, 11)).toEqual([
+    expect(faces.slice(0, 12)).toEqual([
       ['Objective', 'f03/f03-12b.webp', undefined],
-      ['Fate card', 'fate/fate03.webp', undefined],
       ['Setup', 'f03/f03-12a.webp', undefined],
+      ['Resolution', 'f03/f03-21.webp', undefined],
+      ['Fate card', 'fate/fate03.webp', undefined],
       ['War Profiteering', 'f03/f03-20.webp', 'a law in force for every player'],
       ['Gain Monopolies', 'f03/f03-18.webp', 'an edict in the rules booklet'],
       ['Monopoly Consent', 'f03/f03-19.webp', 'a rule of the Summit, for every player'],
@@ -812,7 +823,7 @@ describe('the Magnate kept for Act II', () => {
     // Act I's card is still theirs, and is read after them.
     expect(faces.slice(-1).map(([label]) => label)).toEqual(['Merchant League'])
     // Between them, what its Act II Resolution card gives and what it sends into the Court.
-    expect(faces.slice(11, -1).map(([label]) => label)).toEqual([
+    expect(faces.slice(12, -1).map(([label]) => label)).toEqual([
       'Prospectors',
       ...['Material', 'Fuel', 'Weapon', 'Psionic', 'Relic'].map((r) => `${r} Cartel`),
       ...['Extortion', 'Extortion'],
@@ -872,8 +883,8 @@ describe('the Magnate kept for Act III', () => {
     expect(sheet.grand?.tests.map(({ met, why }) => [met, why])).toEqual([[true, 'the Relic Monopoly'], [false, 'the Relic Monopoly']])
     expect(shown(state).slice(0, 5)).toEqual([
       ['Objective', 'f03/f03-25b.webp', undefined],
-      ['Fate card', 'fate/fate03.webp', undefined],
       ['Setup', 'f03/f03-25a.webp', undefined],
+      ['Fate card', 'fate/fate03.webp', undefined],
       ['Closed & Open Economy', 'f03/f03-27.webp', 'a law in force for every player'],
       ['Economy', 'f03/f03-26a.webp', 'Closed Economy, as the Magnate is a Regent'],
     ])
@@ -916,10 +927,11 @@ describe('the Founder kept for Act II', () => {
     const court = 'into the Court when a Member attaches it, by Call for Armistice'
     const faces = fateFaces('founder', sheet).map((f) => [f.label, art(f.art), f.note])
     const failed = 'into the Court at the end of Act II, with the objective failed'
-    expect(faces.slice(0, 15)).toEqual([
+    expect(faces.slice(0, 16)).toEqual([
       ['Objective', 'f02/f02-12b.webp', undefined],
-      ['Fate card', 'fate/fate02.webp', undefined],
       ['Setup', 'f02/f02-12a.webp', undefined],
+      ['Resolution', 'f02/f02-23.webp', undefined],
+      ['Fate card', 'fate/fate02.webp', undefined],
       ['Commonwealth Ambition', 'f02/f02-14.webp', 'a law in force for every player'],
       ['Commonwealth Membership', 'f02/f02-22.webp', 'a law in force for every player'],
       ['Founder of the Commonwealth', 'f02/f02-13.webp', 'held by the Founder'],
@@ -934,7 +946,7 @@ describe('the Founder kept for Act II', () => {
       ['Admin Union', 'f02/f02-11.webp', failed],
     ])
     // What Act I gave it is still theirs, and is read after them.
-    expect(faces.slice(15).map(([label]) => label)).toEqual(['Parade Fleets', 'Book of Liberation'])
+    expect(faces.slice(16).map(([label]) => label)).toEqual(['Parade Fleets', 'Book of Liberation'])
     const member = (s: typeof sheet): string | undefined => fateFaces('founder', s, 2).find((f) => f.label === 'Member of the Commonwealth')?.note
     expect(member(undefined)).toBe('held by every player until they harm a Free building')
     expect(member(fateSheet(founder([]), 'white'))).toBe('held by nobody now')
@@ -947,33 +959,8 @@ describe('the Founder kept for Act II', () => {
     const faces = fateFaces('founder', undefined, 3).map((f) => [f.label, art(f.art), f.note])
     expect(faces.slice(0, 7)).toEqual([
       ['Objective', 'f02/f02-25b.webp', undefined],
-      ['Fate card', 'fate/fate02.webp', undefined],
       ['Setup', 'f02/f02-25a.webp', undefined],
-      ['Freedom Fighters', 'f02/f02-27.webp', undefined],
-      ['Mass Call for Armistice', 'f02/f02-26.webp', 'an edict in the rules booklet'],
-      ['Armistice', 'f02/f02-16.webp', attached],
-      ['Armistice', 'f02/f02-17.webp', attached],
-    ])
-    // Then what the acts before gave it, less Call for Armistice.
-    expect(faces.slice(7).map(([label]) => label)).toEqual([
-      'Commonwealth Ambition',
-      'Commonwealth Membership',
-      'Founder of the Commonwealth',
-      'Member of the Commonwealth',
-      'Spirit of Freedom',
-      'Parade Fleets',
-      'Book of Liberation',
-    ])
-  })
-
-  it('has for Act III its Guild card and its edict in place of the one that is scrapped, with the Armistices', () => {
-    expect(readInFull('founder', 3)).toBe(true)
-    const attached = 'into the Court when a Member or the Founder attaches it, by Mass Call for Armistice'
-    const faces = fateFaces('founder', undefined, 3).map((f) => [f.label, art(f.art), f.note])
-    expect(faces.slice(0, 7)).toEqual([
-      ['Objective', 'f02/f02-25b.webp', undefined],
       ['Fate card', 'fate/fate02.webp', undefined],
-      ['Setup', 'f02/f02-25a.webp', undefined],
       ['Freedom Fighters', 'f02/f02-27.webp', undefined],
       ['Mass Call for Armistice', 'f02/f02-26.webp', 'an edict in the rules booklet'],
       ['Armistice', 'f02/f02-16.webp', attached],
@@ -1028,30 +1015,30 @@ describe("a fate's own ability card, named off the table", () => {
 })
 
 describe('the fate reader', () => {
-  it('offers the objective first, then the Fate card, the setup and each of the fate\'s cards', () => {
+  it('offers the objective first, then the setup, the Resolution, the Fate card and each of the fate\'s cards', () => {
     const sheet = fateSheet(campaign(FOUR, 'blue'), 'blue')!
     const faces = fateFaces('steward', sheet)
-    // Its setup's cards, then what its Act I Resolution card carries into Act II, and its Act II
-    // one into Act III.
+    // Its setup's cards, then what its Act I Resolution card carries into Act II.
     expect(faces.map((f) => f.label)).toEqual([
-      ...['Objective', 'Fate card', 'Setup', 'Imperial Authority', 'Dealmakers', 'Imperial Protectors'],
+      ...['Objective', 'Setup', 'Resolution', 'Fate card', 'Imperial Authority', 'Dealmakers', 'Imperial Protectors'],
       ...['Council Intrigue', 'Tax Collectors', 'Hunter Squads', 'Empire Falls', 'Lesser Regent', 'Lesser Regent'],
-      ...['Navy Reprisal', 'Council Insiders', 'Galactic Bards'],
-      ...['Imperial Defectors', 'Imperial Defectors', 'Lesser Regent', 'Lesser Regent'],
     ])
     expect(faces.map((f) => f.art.replace(/^.*game-assets\//, ''))).toEqual([
       'f01/f01-01b.webp',
-      'fate/fate01.webp',
       'f01/f01-01a.webp',
+      'f01/f01-04.webp',
+      'fate/fate01.webp',
       ...['02', '03', '08', '05', '06', '07', '09', '10', '11'].map((n) => `f01/f01-${n}.webp`),
-      ...[15, 16, 17, 18, 19, 20, 21].map((n) => `f01/f01-${n}.webp`),
     ])
-    expect(faces.slice(0, 6).map((f) => f.note)).toEqual([
-      ...[undefined, undefined, undefined, 'held by blue', 'held by blue'],
+    expect(faces.slice(0, 7).map((f) => f.note)).toEqual([
+      ...[undefined, undefined, undefined, undefined, 'held by blue', 'held by blue'],
       'a law in force for every player from the end of Act I, with the objective complete',
     ])
-    expect(faces[11]!.note).toBe('into the Court at the end of Act I, with the objective failed')
-    expect(faces.at(-1)!.note).toBe('into the Court at the end of Act II, with the objective failed')
+    expect(faces.at(-1)!.note).toBe('into the Court at the end of Act I, with the objective failed')
+    // What its Act II one carries into Act III is read with Act II.
+    const actTwo = fateFaces('steward', undefined, 2)
+    expect(actTwo.filter((f) => f.group === 'completed').map((f) => f.key)).toEqual(['f01-15', 'f01-16', 'f01-17'])
+    expect(actTwo.filter((f) => f.group === 'failed').map((f) => f.key)).toEqual(['f01-18', 'f01-19', 'f01-20', 'f01-21'])
   })
 
   it('draws the chosen card, the marker and whose fate it is', () => {
@@ -1063,8 +1050,9 @@ describe('the fate reader', () => {
     expect(html).toContain('f01/f01-03.webp')
     expect(html).toContain('Steward: Dealmakers')
     expect(html).toContain('blue’s fate')
-    expect(html).toContain('<b>6 to go</b>')
-    expect(html).toContain('from 14')
+    expect(html).toContain('<b>6 to go, from 14</b>')
+    // What is said of the card that is open.
+    expect(html).toContain('Dealmakers: held by blue')
     expect(html).toContain('First Regent')
     expect(html).toContain('Consolidate Your Imperial Power')
   })
@@ -1082,6 +1070,7 @@ describe('the fate reader', () => {
     )
     expect(html).toContain('<b>complete</b>')
     expect(html).toContain('fate-progress done')
+    expect(html).toContain('<span class="fate-step-left">complete</span>')
     expect(html).not.toContain('from 14')
   })
 
@@ -1100,8 +1089,9 @@ describe('the fate reader', () => {
       fateFaces('warden', undefined, 2).map((f) => [f.label, f.art.replace(/^.*game-assets\//, ''), f.note]),
     ).toEqual([
       ['Objective', 'f16/f16-01b.webp', undefined],
-      ['Fate card', 'fate/fate16.webp', undefined],
       ['Setup', 'f16/f16-01a.webp', undefined],
+      ['Resolution', 'f16/f16-11.webp', undefined],
+      ['Fate card', 'fate/fate16.webp', undefined],
       ['Claims of Nobility', 'f16/f16-02.webp', undefined],
       ['Seats & Fiefs', 'f16/f16-09.webp', 'a law in force for every player'],
       ['Feudal Law', 'f16/f16-10.webp', 'a law in force for every player'],
@@ -1123,8 +1113,8 @@ describe('the fate reader', () => {
       fateFaces('warden', undefined, 3).slice(0, 5).map((f) => [f.label, f.art.replace(/^.*game-assets\//, ''), f.note]),
     ).toEqual([
       ['Objective', 'f16/f16-17b.webp', undefined],
-      ['Fate card', 'fate/fate16.webp', undefined],
       ['Setup', 'f16/f16-17a.webp', undefined],
+      ['Fate card', 'fate/fate16.webp', undefined],
       ['Feudal Courts', 'f16/f16-18.webp', 'a law in force for every player'],
       ['Lords Gain Power', 'f16/f16-19.webp', 'an edict in the rules booklet'],
     ])
@@ -1133,8 +1123,9 @@ describe('the fate reader', () => {
       fateFaces('pacifist', undefined, 2).map((f) => [f.label, f.art.replace(/^.*game-assets\//, ''), f.note]),
     ).toEqual([
       ['Objective', 'f14/f14-01b.webp', undefined],
-      ['Fate card', 'fate/fate14.webp', undefined],
       ['Setup', 'f14/f14-01a.webp', undefined],
+      ['Resolution', 'f14/f14-04.webp', undefined],
+      ['Fate card', 'fate/fate14.webp', undefined],
       ['Well of Empathy', 'f14/f14-03.webp', undefined],
       ['Witnesses', 'f14/f14-02.webp', "the Pacifist's own ability"],
       ...[['Psionic Liaisons', '05'], ['Itinerant Empaths', '06'], ['Itinerant Empaths', '07']].map(([name, n]) => [
@@ -1149,8 +1140,8 @@ describe('the fate reader', () => {
       fateFaces('pacifist', undefined, 3).map((f) => [f.label, f.art.replace(/^.*game-assets\//, ''), f.note]),
     ).toEqual([
       ['Objective', 'f14/f14-08b.webp', undefined],
-      ['Fate card', 'fate/fate14.webp', undefined],
       ['Setup', 'f14/f14-08a.webp', undefined],
+      ['Fate card', 'fate/fate14.webp', undefined],
       ['Empathy for All', 'f14/f14-09.webp', 'a law in force for every player'],
       ['Rebuke of the Empaths', 'f14/f14-12.webp', 'an edict in the rules booklet'],
       ['Reconcile with the Outraged', 'f14/f14-11.webp', 'a rule of the Summit, for every player'],
@@ -1164,8 +1155,8 @@ describe('the fate reader', () => {
       fateFaces('peacekeeper', undefined, 3).map((f) => [f.label, f.art.replace(/^.*game-assets\//, ''), f.note]),
     ).toEqual([
       ['Objective', 'f15/f15-07b.webp', undefined],
-      ['Fate card', 'fate/fate15.webp', undefined],
       ['Setup', 'f15/f15-07a.webp', undefined],
+      ['Fate card', 'fate/fate15.webp', undefined],
       ['Ceasefires', 'f15/f15-08.webp', 'a law in force for every player'],
       ['Empire Balks at Peace', 'f15/f15-09.webp', 'an edict in the rules booklet'],
       ['Peace Dividends', 'f15/f15-10.webp', 'an edict in the rules booklet'],
@@ -1177,8 +1168,8 @@ describe('the fate reader', () => {
     expect(readInFull('steward', 3)).toBe(true)
     expect(fateFaces('steward', undefined, 3).map((f) => [f.label, f.art.replace(/^.*game-assets\//, ''), f.note])).toEqual([
       ['Objective', 'f01/f01-22b.webp', undefined],
-      ['Fate card', 'fate/fate01.webp', undefined],
       ['Setup', 'f01/f01-22a.webp', undefined],
+      ['Fate card', 'fate/fate01.webp', undefined],
       ['Imperial Sponsor', 'f01/f01-23.webp', 'an edict in the rules booklet'],
       ['Govern with Authority: A Policy of Peace', 'f01/f01-26.webp', 'an edict in the rules booklet'],
       ['Govern with Authority: A Policy of Escalation', 'f01/f01-25.webp', 'an edict in the rules booklet'],
@@ -1193,8 +1184,9 @@ describe('the fate reader', () => {
       fateFaces('hegemon', undefined, 2).map((f) => [f.label, f.art.replace(/^.*game-assets\//, ''), f.note]),
     ).toEqual([
       ['Objective', 'f10/f10-01b.webp', undefined],
-      ['Fate card', 'fate/fate10.webp', undefined],
       ['Setup', 'f10/f10-01a.webp', undefined],
+      ['Resolution', 'f10/f10-05.webp', undefined],
+      ['Fate card', 'fate/fate10.webp', undefined],
       ['Song of the Banner', 'f10/f10-04.webp', undefined],
       ['Planting Banners', 'f10/f10-02.webp', "the Hegemon's own ability"],
       ['Banners of Hegemony', 'f10/f10-03.webp', 'a law in force for every player'],
@@ -1209,8 +1201,9 @@ describe('the fate reader', () => {
       fateFaces('pathfinder', undefined, 2).map((f) => [f.label, f.art.replace(/^.*game-assets\//, ''), f.note]),
     ).toEqual([
       ['Objective', 'f09/f09-01b.webp', undefined],
-      ['Fate card', 'fate/fate09.webp', undefined],
       ['Setup', 'f09/f09-01a.webp', undefined],
+      ['Resolution', 'f09/f09-04.webp', undefined],
+      ['Fate card', 'fate/fate09.webp', undefined],
       ['Uncovering Clues', 'f09/f09-02.webp', "the Pathfinder's own ability"],
       ['Clues to the Portal', 'f09/f09-03.webp', "held by the player to the Pathfinder's right"],
       ['Call to Pilgrimage', 'f09/f09-05.webp', 'into the Court at the end of Act II, with the objective complete'],
@@ -1221,8 +1214,8 @@ describe('the fate reader', () => {
     expect(readInFull('pathfinder', 3)).toBe(true)
     expect(fateFaces('pathfinder', undefined, 3).map((f) => [f.label, f.art.replace(/^.*game-assets\//, ''), f.note])).toEqual([
       ['Objective', 'f09/f09-07b.webp', undefined],
-      ['Fate card', 'fate/fate09.webp', undefined],
       ['Setup', 'f09/f09-07a.webp', undefined],
+      ['Fate card', 'fate/fate09.webp', undefined],
       ['Pilgrims', 'f09/f09-08.webp', "the Pathfinder's own ability"],
       ['Seek the Portal', 'f09/f09-09.webp', 'into the Court at the Act III setup'],
       ['Seek the Portal', 'f09/f09-10.webp', 'into the Court as the Pathfinder uses the Portal, from under Pilgrims'],
@@ -1234,8 +1227,9 @@ describe('the fate reader', () => {
       fateFaces('planet-breaker', undefined, 2).map((f) => [f.label, f.art.replace(/^.*game-assets\//, ''), f.note]),
     ).toEqual([
       ['Objective', 'f11/f11-01b.webp', undefined],
-      ['Fate card', 'fate/fate11.webp', undefined],
       ['Setup', 'f11/f11-01a.webp', undefined],
+      ['Resolution', 'f11/f11-10.webp', undefined],
+      ['Fate card', 'fate/fate11.webp', undefined],
       ['Sycophants', 'f11/f11-02.webp', undefined],
       ['Hammer Fragments', 'f11/f11-03a.webp', "the Planet Breaker's own ability"],
       ['Breaking Worlds', 'f11/f11-03b.webp', "the Planet Breaker's own ability"],
@@ -1249,8 +1243,9 @@ describe('the fate reader', () => {
     ])
     expect(fateFaces('pirate', undefined, 2).map((f) => [f.label, f.art.replace(/^.*game-assets\//, '')])).toEqual([
       ['Objective', 'f12/f12-01b.webp'],
-      ['Fate card', 'fate/fate12.webp'],
       ['Setup', 'f12/f12-01a.webp'],
+      ['Resolution', 'f12/f12-04.webp'],
+      ['Fate card', 'fate/fate12.webp'],
       ['Pirate Hoard', 'f12/f12-02.webp'],
       ['Pirate Fleet', 'f12/f12-03.webp'],
       // And what its Resolution card does.
@@ -1263,8 +1258,9 @@ describe('the fate reader', () => {
     for (const act of [1, 2] as const) {
       expect(fateFaces('blight-speaker', undefined, act).map((f) => [f.label, f.art.replace(/^.*game-assets\//, '')])).toEqual([
         ['Objective', 'f13/f13-01b.webp'],
-        ['Fate card', 'fate/fate13.webp'],
         ['Setup', 'f13/f13-01a.webp'],
+        ['Resolution', 'f13/f13-03.webp'],
+        ['Fate card', 'fate/fate13.webp'],
         ['Spore Ships', 'f13/f13-02.webp'],
         // And what its Resolution card does.
         ['Blight Fury', 'f13/f13-04.webp'],
@@ -1288,7 +1284,7 @@ describe('the fate reader', () => {
   it('for Act II, turns an Act I fate to its own Act II objective card', () => {
     const faces = (fate: 'founder') =>
       fateFaces(fate, undefined, 2).map((f) => f.art.replace(/^.*game-assets\//, ''))
-    expect(faces('founder').slice(0, 3)).toEqual(['f02/f02-12b.webp', 'fate/fate02.webp', 'f02/f02-12a.webp'])
+    expect(faces('founder').slice(0, 4)).toEqual(['f02/f02-12b.webp', 'f02/f02-12a.webp', 'f02/f02-23.webp', 'fate/fate02.webp'])
     // An Act II fate reads the same for either act: its first card is its Act II card.
     expect(fateArt('pirate', 2)).toEqual(fateArt('pirate'))
     const html = renderToStaticMarkup(
@@ -1296,21 +1292,23 @@ describe('the fate reader', () => {
     )
     expect(html).toContain('f02/f02-12a.webp')
     expect(html).toContain('Fate for Act II')
-    expect(html).not.toContain(FATE.founder.objective!)
+    // Act I's is on its step of the path, and nowhere else.
+    expect(html.split(FATE.founder.objective!)).toHaveLength(2)
+    expect(html).toContain(`<span class="fate-objective-name">${fateInfo('founder', 2).objective}</span>`)
   })
 
   it('for Act III, reads the Pirate, the last fate to be built, and every other in full', () => {
     expect(fateFaces('pirate', undefined, 3).map((f) => [f.label, f.art.replace(/^.*game-assets\//, ''), f.note])).toEqual([
       ['Objective', 'f12/f12-08b.webp', undefined],
-      ['Fate card', 'fate/fate12.webp', undefined],
       ['Setup', 'f12/f12-08a.webp', undefined],
+      ['Fate card', 'fate/fate12.webp', undefined],
       ['Rumors of the Haven', 'f12/f12-11.webp', 'a law in force for every player'],
       ['Sharing Rumors', 'f12/f12-12.webp', 'a rule of the Summit, for every player'],
       ['Rumors Spread', 'f12/f12-09.webp', 'into the Court at the Act III setup'],
       ['Rumors Spread', 'f12/f12-10.webp', 'into the Court at the Act III setup'],
       ['Pirate Hoard', 'f12/f12-02.webp', undefined],
       ['Pirate Fleet', 'f12/f12-03.webp', undefined],
-      ['Pirate Smugglers', 'f12/f12-05.webp', 'gained at the end of Act II, with the objective complete'],
+      ['Pirate Smugglers', 'f12/f12-05.webp', 'gained at the end of Act II if the objective is complete, and into the Court deck if not'],
     ])
     for (const fate of Object.keys(FATE) as FateId[]) expect(readInFull(fate, 3), fate).toBe(true)
     const html = renderToStaticMarkup(
@@ -1371,15 +1369,18 @@ describe('the fate reader', () => {
     expect(renderToStaticMarkup(createElement(FateOutcome, { state: applied, faction: 'red' }))).not.toContain('applied')
   })
 
-  it('before any game, shows the cards and no marker', () => {
+  it('before any game, shows the cards, and where the marker starts for each number of players', () => {
     const html = renderToStaticMarkup(
       createElement(FateReaderBody, { fate: 'steward', face: 'fate', onFace: noop, onClose: noop }),
     )
     expect(html).toContain('fate/fate01.webp')
     expect(html).toContain('Imperial Authority')
     expect(html).toContain('Dealmakers')
-    expect(html).not.toContain('to go')
+    const { 2: two, 3: three, 4: four } = STEWARD_OBJECTIVE
+    expect(html).toContain(`${two} / ${three} / ${four} to go, for 2 / 3 / 4 players`)
+    expect(html).not.toContain(', from ')
     expect(html).not.toContain('held by')
+    for (const word of ['now', 'if kept', 'completed']) expect(html).not.toContain(`<em>${word}`)
   })
 })
 

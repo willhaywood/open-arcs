@@ -160,8 +160,8 @@ describe('the Believer kept for Act III', () => {
     const faces = fateFaces('believer', sheet).map((f) => [f.label, f.art.replace(/^.*game-assets\//, '')])
     expect(faces.slice(0, 5)).toEqual([
       ['Objective', 'f08/f08-29b.webp'],
-      ['Fate card', 'fate/fate08.webp'],
       ['Setup', 'f08/f08-29a.webp'],
+      ['Fate card', 'fate/fate08.webp'],
       ['Dominant Faith', 'f08/f08-30.webp'],
       ['Breaking the Faith', 'f08/f08-31.webp'],
     ])

@@ -46,7 +46,7 @@ export { EVENT_CARDS, campaignDeck, eventCardCount, isEventCard } from './events
 export { CAMPAIGN_HOOKS } from './laws.js'
 export { Escort } from './movement.js'
 // `advance` writes the log line the web app's objective callout reads (`objectiveMoves`).
-export { FATE, actDrawnFor, advance, fateInfo, fateOf, fatesForSeats, objectiveCard, objectiveOf } from './fates.js'
+export { FATE, actDrawnFor, advance, fateInfo, fateOf, fatesForSeats, objectiveCard, objectiveOf, resolutionCard } from './fates.js'
 export { nextFateOf } from './choose-fate.js'
 export type { FateActInfo, FateInfo } from './fates.js'
 export { FATE_ACTS, isBuilt, resolutionApplies } from './fate-acts.js'

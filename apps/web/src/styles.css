@@ -8903,16 +8903,299 @@ button.turn-meta:is(:hover, [aria-expanded='true']) {
   font-size: 9px;
 }
 
-/* The fate reader: one card at a time at reading size, chosen from the list beside it. The art
-   box is held at a court card's proportions so the narrower Fate card does not resize the frame. */
+/* The Faithful stack's reader: one card at a time at reading size, chosen from the list beside it.
+   The art box is held at a court card's proportions so that no card resizes the frame. */
 .fate-reader .court-modal-art {
   width: calc(min(78vh, 900px) * 0.716);
   max-width: 56vw;
 }
-/* A fate with many cards, as the Believer's in Act III, has a longer list than the card is tall. */
 .fate-side {
   width: 236px;
   overflow-y: auto;
+}
+
+/*
+ * The fate reader: the acts as a path along the top, and under it the open card with the act's lists
+ * beside it. `--bars` is all that is above and below the card, the top bar over the window with it,
+ * so that the card is as large as is left, and the narrower Fate card does not resize the frame.
+ */
+.court-modal:has(> .fate-window) {
+  /* Over the end of an act (350), which opens it, and still under the top bar. */
+  z-index: 360;
+  padding: 56px 24px 12px;
+}
+.fate-window {
+  --bars: 226px;
+  /* A shorter card is a narrower one, and what it leaves goes to the lists, which then fit beside it. */
+  --lists: min(390px + max(0px, 900px - 100dvh), 42vw);
+  --card: min(100dvh - var(--bars), 900px, (100vw - var(--lists) - 104px) / 0.716);
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 18px 16px;
+}
+.fate-window.one-act {
+  --bars: 150px;
+}
+.fate-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.fate-head .cm-kind {
+  margin-top: 3px;
+}
+.fate-window .ghost {
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  background: transparent;
+  border: 1px solid var(--gold-dim);
+  color: var(--text);
+  padding: 8px 12px;
+  border-radius: 7px 3px 6px 2px / 3px 6px 2px 7px;
+}
+.fate-window .ghost:hover {
+  color: var(--gold);
+  border-color: var(--gold);
+}
+.fate-path {
+  display: flex;
+}
+.fate-step {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin-left: -7px;
+  padding: 8px 14px 9px 27px;
+  text-align: left;
+  font-family: inherit;
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.045);
+  border: 0;
+  cursor: pointer;
+  clip-path: polygon(0 0, calc(100% - 13px) 0, 100% 50%, calc(100% - 13px) 100%, 0 100%, 13px 50%);
+}
+.fate-step:first-child {
+  margin-left: 0;
+  padding-left: 14px;
+  clip-path: polygon(0 0, calc(100% - 13px) 0, 100% 50%, calc(100% - 13px) 100%, 0 100%);
+}
+.fate-step:last-child {
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 13px 50%);
+}
+.fate-step:hover {
+  background: rgba(255, 255, 255, 0.085);
+}
+.fate-step.on {
+  background: linear-gradient(180deg, rgba(201, 169, 97, 0.32), rgba(201, 169, 97, 0.15));
+}
+.fate-step-act {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.fate-step.on .fate-step-act,
+.fate-step.now .fate-step-act {
+  color: var(--gold);
+}
+.fate-step-act em {
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.fate-step.past .fate-step-act em {
+  color: #8fd18f;
+}
+.fate-step.failed .fate-step-act em {
+  color: #e79a8b;
+}
+.fate-step-objective {
+  font-size: 12.5px;
+  font-style: italic;
+  line-height: 1.3;
+}
+.fate-step-left {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.fate-step.now .fate-step-left {
+  color: var(--gold);
+}
+.fate-body {
+  display: flex;
+  gap: 20px;
+  min-height: 0;
+}
+.fate-window .court-modal-art {
+  flex: none;
+  height: var(--card);
+  width: calc(var(--card) * 0.716);
+  max-width: none;
+}
+/* The Warden's and the Believer's lists are longer than a small screen's card is tall. */
+.fate-cards {
+  width: var(--lists);
+  max-height: calc(100dvh - var(--bars));
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--gold-dim) transparent;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.fate-cards > * {
+  flex: none;
+}
+.fate-window .cm-agents-head {
+  margin: 0 0 5px;
+}
+.fate-window .cm-agents-head em {
+  margin-left: 5px;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--muted);
+}
+/* The path has the objective and how far there is to go, where there is a path. */
+.fate-window:not(.one-act) .fate-objective {
+  display: none;
+}
+.fate-window .fate-objective {
+  padding: 0;
+}
+.fate-own {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.fate-moves {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+.fate-moves .cm-agents-head {
+  margin: 0;
+}
+.fate-moves > ul:not(.fate-grand) {
+  margin: 0;
+  padding-left: 16px;
+}
+.fate-moves li::marker {
+  color: var(--gold);
+}
+.fate-none {
+  padding: 2px 0 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.fate-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.fate-rows.two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.fate-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 9px;
+  text-align: left;
+  font-family: inherit;
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  cursor: pointer;
+}
+/* A long note beside a card wraps, and not its name. */
+.fate-rows:not(.two) > .fate-row > span:not(:only-child) {
+  flex: 0 0 auto;
+  max-width: 70%;
+}
+.fate-row em {
+  font-size: 11px;
+  font-style: normal;
+  text-align: right;
+  color: var(--muted);
+}
+.fate-row em.live {
+  color: #cfd3dc;
+}
+/* In two columns there is room for what the table says of a card, and not for its kind. */
+.fate-rows.two em:not(.live) {
+  display: none;
+}
+.fate-row:hover {
+  border-color: var(--gold-dim);
+}
+.fate-row.on {
+  border-color: var(--gold);
+  background: rgba(201, 169, 97, 0.14);
+  color: var(--gold);
+}
+.fate-split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 12px;
+}
+.fate-outcome {
+  min-width: 0;
+}
+/* On one line in half the lists' width, or two where that is too narrow. */
+.fate-outcome .cm-agents-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 6px;
+  align-items: baseline;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+.fate-window .fate-outcome .cm-agents-head em {
+  margin-left: 0;
+}
+.fate-outcome.completed .cm-agents-head {
+  color: #8fd18f;
+}
+.fate-outcome.failed .cm-agents-head {
+  color: #e79a8b;
+}
+.fate-outcome > div + div:not(.fate-none) {
+  margin-top: 3px;
+}
+.fate-outcome.faded {
+  opacity: 0.45;
+}
+/* In view however far the lists are scrolled, as what is said of the card just picked. */
+.fate-window .fate-note {
+  position: sticky;
+  bottom: 0;
+  min-height: 34px;
+  background: #0b0d13;
 }
 .fate-objective {
   display: flex;
@@ -9108,6 +9391,15 @@ button.turn-meta:is(:hover, [aria-expanded='true']) {
 .fate-grand-chart {
   width: 100%;
   max-width: 240px;
+}
+.fate-grand-pay {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+}
+.fate-grand-pay .fate-now {
+  flex: 1 1 220px;
 }
 .am-captive + .am-captive {
   margin-top: 12px;
@@ -10805,6 +11097,95 @@ button.portal-secret:hover {
     max-width: 190px;
     min-height: 44px;
   }
+  /* A fate: its acts, its own cards, the one that is open and the lists under it, which scroll as one
+     under the name and Close. The path has each act and how it went, and the objective is below. */
+  .court-modal:has(> .fate-window) {
+    padding: 54px 8px 8px;
+  }
+  .fate-window {
+    padding: 0 10px 12px;
+    gap: 10px;
+  }
+  .fate-window > .fate-head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    order: -4;
+    margin: 0 -10px;
+    padding: 6px 10px;
+    background: #0b0d13;
+    border-bottom: 1px solid var(--line);
+  }
+  .fate-window .ghost {
+    min-height: 44px;
+    min-width: 88px;
+  }
+  .fate-path {
+    order: -3;
+    flex: none;
+  }
+  .fate-step {
+    min-height: 44px;
+    padding: 6px 8px 6px 20px;
+  }
+  .fate-step:first-child {
+    padding-left: 10px;
+  }
+  .fate-step-act {
+    flex-direction: column;
+    gap: 0;
+    font-size: 11.5px;
+    letter-spacing: 0.05em;
+  }
+  .fate-step-objective,
+  .fate-step-left {
+    display: none;
+  }
+  .fate-body,
+  .fate-cards {
+    display: contents;
+  }
+  .fate-window:not(.one-act) .fate-objective,
+  .fate-window .fate-objective {
+    display: flex;
+    order: -2;
+    gap: 4px;
+  }
+  .fate-own {
+    order: -1;
+    flex-wrap: nowrap;
+  }
+  .fate-own .fate-row {
+    flex: 1 1 auto;
+    justify-content: center;
+    padding: 4px;
+  }
+  .fate-row {
+    align-items: center;
+    min-height: 44px;
+  }
+  .fate-window .court-modal-art {
+    width: 100%;
+    height: auto;
+    scroll-margin-top: 62px;
+  }
+  /* Under the card it is about, and the lists after it. */
+  .fate-window .fate-note {
+    position: static;
+    min-height: 0;
+    order: 1;
+  }
+  .fate-moves,
+  .fate-list,
+  .fate-split {
+    order: 2;
+  }
+  .fate-window .fate-outcome .cm-agents-head {
+    display: block;
+  }
+  .fate-window .fate-outcome .cm-agents-head em {
+    display: block;
+  }
   .faith-faces .fate-face {
     flex-direction: column;
     align-items: flex-start;
@@ -10989,6 +11370,29 @@ button.portal-secret:hover {
   .court-modal-side > .ghost,
   .draft-reader-actions {
     margin: 0;
+  }
+  /* A fate's card scrolls with its lists beside it, and the name and Close stay over both. */
+  .fate-window {
+    display: grid;
+    grid-template-columns: 50% minmax(0, 1fr);
+    grid-auto-rows: max-content;
+    gap: 10px 14px;
+    padding: 0 10px 12px;
+  }
+  .fate-window > .fate-head,
+  .fate-path {
+    grid-column: 1 / -1;
+  }
+  .fate-window .court-modal-art {
+    grid-column: 1;
+    grid-row: 3 / span 8;
+    align-self: start;
+  }
+  .fate-window.one-act .court-modal-art {
+    grid-row-start: 2;
+  }
+  .fate-cards > * {
+    grid-column: 2;
   }
   .srcm-body {
     flex-direction: row;
