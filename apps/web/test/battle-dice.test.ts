@@ -349,4 +349,12 @@ describe('the styles the throw is worked out for', () => {
     expect(rule('.dice-clip')).toContain('calc(-1 * var(--da-side))')
     expect(rule('.dice-clip')).toContain('overflow: hidden')
   })
+
+  it('give the tray one width, with or without a scroll bar in the window or a watcher’s panel', () => {
+    // Its height follows its width, and a scroll bar that came and went with it blanked the page.
+    const boxes = '.da-modal:has(.dice-tray),\n.dialogs:has(> .watching .dice-tray)'
+    expect(rule(boxes)).toContain('scrollbar-gutter: stable')
+    const older = css.slice(css.indexOf('@supports not (scrollbar-gutter: stable) {')).slice(0, 200)
+    expect(older.replace(/\s+/g, ' ')).toContain(`${boxes.replace('\n', ' ')} { overflow-y: scroll;`)
+  })
 })
