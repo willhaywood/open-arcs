@@ -307,9 +307,9 @@ describe('what its cards ask', () => {
     expect(plain(modal(agents))).toContain('Return a captive → gain Fuel')
   })
 
-  it('says how many of the Captives are ships, on the box that counts them', () => {
+  it('says which of the Captives are ships, on the box that counts them', () => {
     const boards = (state: GameState): string => draw(PlayerBoards, { state, current: 'red' })
-    expect(boards(captive(captive(table(HERE), 'blue', 'Ship'), 'yellow'))).toContain('Captives — from securing and taxing others, with 1 ship by Happy Hosts')
-    expect(boards(captive(table(HERE), 'yellow'))).not.toContain('by Happy Hosts')
+    expect(boards(captive(captive(table(HERE), 'blue', 'Ship'), 'yellow'))).toContain('Captives, 2. Yellow: 1 agent. Blue: 1 ship.')
+    expect(boards(captive(table(HERE), 'yellow'))).toContain('Captives, 1. Yellow: 1 agent.')
   })
 })

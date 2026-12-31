@@ -624,8 +624,9 @@ describe('a replay', () => {
     vi.stubGlobal('window', { matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) })
     await play(end)
     await open()
-    // For a closer look: the Court's cards, a player's own, the standings, the Empire's sheet.
-    const looks = /^(court-slot|pb-(portrait|guild|fband|standing)|empire-panel)\b/
+    // For a closer look: the Court's cards, a player's own and what they have taken, the standings,
+    // the Empire's sheet.
+    const looks = /^(court-slot|pb-(portrait|guild|fband|standing|tally|mini-tally)|empire-panel)\b/
     for (const beat of beatsAfter(options, journal, 0, registry)) {
       store.replay = { beats: [beat], at: 0, playing: false }
       const html = renderToStaticMarkup(createElement(App))

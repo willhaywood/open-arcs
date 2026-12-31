@@ -2858,6 +2858,36 @@ button.turn-meta:is(:hover, [aria-expanded='true']) {
   font-weight: 700;
   line-height: 1;
 }
+/* A count with anything in it opens what (`HeldPieces.tsx`). */
+button:is(.pb-tally, .pb-mini-tally) {
+  position: relative;
+  color: inherit;
+}
+button.pb-tally:is(:hover, :focus-visible, [aria-expanded='true']) {
+  border-color: var(--gold);
+  background: rgba(201, 169, 97, 0.12);
+}
+button.pb-mini-tally {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+button.pb-tally .pb-tally-n,
+button.pb-mini-tally b {
+  text-decoration: underline dotted var(--gold-dim) 1px;
+  text-underline-offset: 3px;
+}
+button.pb-mini-tally:is(:hover, :focus-visible, [aria-expanded='true']) b {
+  color: var(--gold);
+}
+/* A rival's is small for a finger: it takes the room around it, short of what is next to it. */
+@media (hover: none) and (pointer: coarse) {
+  button.pb-mini-tally::before {
+    content: '';
+    position: absolute;
+    inset: -12px -6px -5px;
+  }
+}
 /* Campaign: the resources among a tally's count (Green Vault's Captives). */
 .pb-tally-res {
   display: inline-flex;
@@ -5443,6 +5473,91 @@ button.turn-meta:is(:hover, [aria-expanded='true']) {
   font-weight: 700;
 }
 .amb-card p {
+  margin: 5px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+/*
+ * What is behind a count on a player's board (`HeldPieces.tsx`), in the look of the detail above
+ * and at its level: over the boards and the hand, and under every window. One only rested on lets
+ * the mouse through to what is under it.
+ */
+.held-panel {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 290;
+  width: max-content;
+  max-width: min(320px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+  padding: 8px 10px;
+  border: 1px solid var(--gold-dim);
+  border-radius: 5px;
+  background: rgba(8, 10, 16, 0.97);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.4;
+  pointer-events: none;
+}
+.held-panel.kept {
+  overflow-y: auto;
+  border-color: var(--gold);
+  pointer-events: auto;
+}
+.held-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 4px;
+  color: var(--gold);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  overflow-wrap: anywhere;
+}
+.held-row {
+  display: grid;
+  grid-template-columns: 22px minmax(84px, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+}
+.held-count {
+  border-radius: 3px;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 12px;
+  line-height: 18px;
+  text-align: center;
+}
+.held-whose {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.held-whose b {
+  display: block;
+  color: var(--text);
+  font-size: 12px;
+}
+/* Seven to a line, and the rest under them. */
+.held-art {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 2px;
+  max-width: 166px;
+}
+.held-art img {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+}
+.held-panel p {
   margin: 5px 0 0;
   color: var(--muted);
   font-size: 11px;
@@ -10594,7 +10709,8 @@ button.portal-secret:hover {
     display: none;
   }
   .pb-head,
-  .pb-slots-row {
+  .pb-slots-row,
+  .pb-lower {
     flex-wrap: wrap;
     gap: 6px;
   }

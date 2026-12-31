@@ -278,10 +278,10 @@ describe('the player boards', () => {
     figures = move(figures, agent, Location.captives('red'))
     const markup = renderToStaticMarkup(createElement(PlayerBoards, { state: { ...started, resources, figures }, current: 'yellow' }))
     // The full board and a compact one, and Red has an agent as well.
-    for (const [f, n, held] of [['yellow', 1, '1 Fuel'], ['red', 3, '1 Material and 1 Fuel']] as const) {
+    for (const [f, n, held] of [['yellow', 1, '1 Fuel'], ['red', 3, '1 Material, 1 Fuel']] as const) {
       const board = boardOf(markup, f)
       expect(board).toMatch(new RegExp(`Capt(ives)?<[^>]*>(<[^>]*>)*${n}<`))
-      expect(board).toContain(`with ${held} by Green Vault`)
+      expect(board).toContain(`Green Vault: ${held}.`)
       expect(board.match(/class="pb-tally-res"/g)?.length ?? 0).toBeGreaterThan(0)
     }
     expect(boardOf(markup, 'blue')).not.toContain('Green Vault')
