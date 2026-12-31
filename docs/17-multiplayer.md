@@ -372,6 +372,9 @@ server that served only those would still work.
 
 ## 5. Option 2 — server-authoritative *(if you don't trust the table)*
 
+**Replaced by the plan in [32](32-hidden-cards-online.md) (2026-12-31).** What follows is the option
+as it was first weighed.
+
 The server runs the engine — it can, the engine is pure TypeScript with no I/O and the same
 package runs in a Worker.
 
