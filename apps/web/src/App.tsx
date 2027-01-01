@@ -3,6 +3,7 @@ import type { FactionId, RuleResult } from '@arcs/engine'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { measureBar } from './bar-height.js'
+import { canForecast, crisisForecast } from './crisis-forecast.js'
 import { AskModal } from './components/AskModal.js'
 import { AskStrip } from './components/AskStrip.js'
 import { AmbitionTrack } from './components/AmbitionTrack.js'
@@ -15,6 +16,7 @@ import { Board } from './components/Board.js'
 import { FateCallout } from './components/FateCallout.js'
 import { CourtPanel } from './components/CourtPanel.js'
 import { DraftScreen } from './components/DraftScreen.js'
+import { CrisisTable } from './components/CrisisTable.js'
 import { EmpireSheet, hasEmpire } from './components/EmpireSheet.js'
 import { LearnedScreen } from './components/LearnedScreen.js'
 import { ActionTray } from './components/ActionTray.js'
@@ -93,6 +95,8 @@ export function App(): JSX.Element {
   const [hintSlot, setHintSlot] = useState<HTMLElement | null>(null)
   /** Campaign: the Empire sheet. A reference, so local state like the log and open to every seat. */
   const [empireOpen, setEmpireOpen] = useState(false)
+  /** Campaign: the table of what the Crises would do. Local too, and everyone's. */
+  const [crisesOpen, setCrisesOpen] = useState(false)
   /** On a phone, the tab last tapped, and the question it was tapped during (`PhoneTabs`). */
   const [looked, setLooked] = useState<{ tab: Tab; during: Continue | null }>({ tab: 'hand', during: null })
   /** On a phone, the question whose dialog was put away to see the board. */
@@ -131,6 +135,7 @@ export function App(): JSX.Element {
   useEffect(() => {
     if (!inGame) {
       setEmpireOpen(false)
+      setCrisesOpen(false)
       setMenuOpen(false)
       setNamesOpen(false)
       setUpdateOpen(false)
@@ -216,6 +221,10 @@ export function App(): JSX.Element {
    * game in a replay, as it says whether the table is waiting on this player.
    */
   const current = turnIn(result)
+  // The Crises are told of in the game as it stands, not in one being replayed.
+  const forecasts = replay === null && canForecast(state)
+  const crisesShown = crisesOpen && forecasts
+  const struck = crisesShown ? crisisForecast(state).systems : undefined
   /*
    * Whether the controls work. Separate from what is *drawn* — a watcher sees the dice and the
    * court decisions, grayed and inert, and only the two private surfaces are withheld outright.
@@ -384,7 +393,7 @@ export function App(): JSX.Element {
               * watcher gets the board at full strength and simply cannot move anything on it.
               */}
             <Watching canAct={acting}>
-              <Board state={state} cont={cont} hintSlot={hintSlot} />
+              <Board state={state} cont={cont} hintSlot={hintSlot} crises={struck} />
             </Watching>
             {/* On a phone, what a watcher moves the map by and taps to look at a system (`map-touch.ts`). */}
             {acting ? null : <div className="map-glass" />}
@@ -450,6 +459,7 @@ export function App(): JSX.Element {
             apart={apart}
             onTab={(t) => {
               setLooked({ tab: t, during: cont })
+              setCrisesOpen(false)
               // Its place is theirs, on a phone.
               setTurnsOpen(false)
             }}
@@ -468,10 +478,14 @@ export function App(): JSX.Element {
               cont={cont}
               view={seatView}
               onEmpire={hasEmpire(state) ? () => setEmpireOpen(true) : undefined}
+              onCrises={forecasts ? () => setCrisesOpen((v) => !v) : undefined}
+              crises={crisesShown}
             />
             {/* The boards take a click only for an ask on a player's own board, and only from whoever may answer it. */}
             <PlayerBoards state={state} current={current} cont={acting ? cont : undefined} />
           </div>
+          {/* Campaign: over the hand and the boards, as an event's stops are, with the map in play. */}
+          {crisesShown ? <CrisisTable state={state} onClose={() => setCrisesOpen(false)} /> : null}
           {replay !== null && turnsOpen ? <ReplayTurns replay={replay} /> : null}
         </section>
         {logOpen ? (

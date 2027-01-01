@@ -2090,6 +2090,48 @@ button.turn-meta:is(:hover, [aria-expanded='true']) {
   font-size: 10px;
   letter-spacing: 0.06em;
 }
+/*
+ * The Empire's button and the Crises' share a row, and it stays in view where the column has more in
+ * it than room and scrolls.
+ */
+.empire-row {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  flex: 0 0 auto;
+  display: flex;
+  /* One over the other where the column is at its narrowest. */
+  flex-wrap: wrap;
+  gap: 4px;
+  width: 100%;
+  border-radius: 7px;
+  background: #0d1017;
+}
+.empire-row .empire-panel {
+  flex: 1 1 54px;
+  width: auto;
+  padding-inline: 0;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+}
+/* What the Crises would do, in the red of a strike. */
+.empire-panel.crises {
+  color: #ffb3a6;
+  background: linear-gradient(180deg, rgba(217, 75, 63, 0.28), rgba(217, 75, 63, 0.08));
+  border-color: #d9604f;
+}
+.empire-panel.crises:hover:enabled {
+  color: var(--gold);
+  border-color: var(--gold);
+}
+.empire-panel.crises.on {
+  color: #190805;
+  background: #d9604f;
+}
+.empire-panel.crises:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
 .chapter-strip img {
   width: 100%;
   display: block;
@@ -8642,6 +8684,147 @@ button.pb-mini-tally:is(:hover, :focus-visible, [aria-expanded='true']) b {
     padding: 12px 14px;
   }
 }
+/*
+ * Campaign: what the Crises would do as the board stands, a column to each side. In an event's
+ * place, over the hand and the boards, with the map in play beside it.
+ */
+.crisis-band {
+  grid-column: 1 / -1;
+  grid-row: hand-start / boards-end;
+  position: relative;
+  z-index: 60;
+  min-height: 0;
+}
+.da-modal.crisis-table {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  max-height: none;
+  padding: 8px 14px;
+  overflow: hidden;
+}
+.crisis-table > .da-ghost {
+  position: absolute;
+  top: 10px;
+  /* Clear of the scrollbar. */
+  right: 28px;
+  z-index: 2;
+  padding: 5px 12px;
+}
+.cr-scroll {
+  height: 100%;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.crisis-table table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+  font-size: 12.5px;
+}
+/* The sides and what they come to stay as the rows go by under them. */
+.crisis-table thead {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #10131c;
+}
+.crisis-table :is(th, td) {
+  height: 28px;
+  padding: 3px 12px 3px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  text-align: left;
+  vertical-align: middle;
+  font-weight: 400;
+}
+.crisis-table th[scope='row'] {
+  padding-left: 8px;
+  font-weight: 600;
+}
+.crisis-table thead tr:first-child th:first-child {
+  width: 20%;
+  padding-left: 8px;
+  color: #f0d9d2;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 15px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.crisis-table thead tr:first-child th {
+  height: 34px;
+}
+/* Clear of Close, which is over it. */
+.crisis-table thead tr:first-child th:last-child {
+  padding-right: 92px;
+}
+.cr-side {
+  display: inline-block;
+  max-width: 100%;
+  padding: 1px 9px;
+  overflow: hidden;
+  border-radius: 4px;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.cr-total > * {
+  background: #1d1b1a;
+}
+.crisis-table .cr-total > * {
+  border-color: var(--gold-dim);
+}
+.cr-hits {
+  margin-left: 8px;
+  color: var(--muted);
+  font-weight: 400;
+}
+.cr-effect {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 20px;
+  margin-right: 10px;
+  vertical-align: middle;
+}
+.cr-effect.lost {
+  color: #ff9b8c;
+}
+.cr-effect img {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+}
+.cr-tag {
+  display: inline-block;
+  margin-right: 8px;
+  vertical-align: middle;
+  padding: 0 7px;
+  border: 1px solid var(--gold-dim);
+  border-radius: 9px;
+  color: var(--gold);
+  font-size: 10.5px;
+}
+.cr-tag.dice {
+  border-color: #8a6bd6;
+  color: #c9b8f5;
+}
+.crisis-table .cr-quiet > * {
+  color: var(--muted);
+  font-weight: 400;
+}
+.sys-tip-row.crisis {
+  align-items: baseline;
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid #d9604f;
+}
 /* Too narrow for the step's halves side by side: they stack, and the column scrolls. */
 @media (max-width: 700px) {
   .es-roll,
@@ -11638,6 +11821,77 @@ button.portal-secret:hover {
     padding-inline: 4px;
     letter-spacing: 0.05em;
   }
+
+  /* What the Crises would do has the same place, whichever tab is up. With no room for a column to
+     each side, a Crisis is a few lines: its name, and then each side it does something to, by name. */
+  .crisis-band {
+    grid-column: 1;
+    grid-row: rest-start / tray-end;
+  }
+  .da-modal.crisis-table {
+    padding: 0 10px;
+    border-width: 1px 0 0;
+    border-radius: 0;
+  }
+  .crisis-table > .da-ghost {
+    top: 0;
+    right: 6px;
+    min-height: 44px;
+    border: 0;
+    background: none;
+  }
+  .crisis-table :is(table, thead, tbody, tr, th, td) {
+    display: block;
+    width: auto;
+    height: auto;
+  }
+  .crisis-table tr {
+    padding: 6px 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  }
+  .crisis-table :is(th, td) {
+    padding: 1px 0;
+    border: 0;
+  }
+  .crisis-table :is(td.none, thead tr:first-child th + th) {
+    display: none;
+  }
+  /* The title and Close stay, and the rest goes by under them, what it all comes to included. */
+  .crisis-table thead {
+    display: contents;
+  }
+  .crisis-table thead tr:first-child {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: 11px 0;
+    background: #0e0d11;
+  }
+  .crisis-table .cr-total {
+    border-color: var(--gold-dim);
+  }
+  .cr-total > * {
+    background: none;
+  }
+  .crisis-table :is(thead tr:first-child th:first-child, th[scope='row']) {
+    padding-left: 0;
+  }
+  .crisis-table td[data-side]:not(.none) {
+    display: grid;
+    grid-template-columns: 76px minmax(0, 1fr);
+    gap: 8px;
+    align-items: baseline;
+  }
+  .crisis-table td[data-side]::before {
+    content: attr(data-side);
+    overflow-wrap: anywhere;
+    color: var(--muted);
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 10.5px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
 }
 
 /* On the shortest, the hand under a tray goes too, which is every one held sideways. */
@@ -11730,7 +11984,8 @@ button.portal-secret:hover {
     position: sticky;
     bottom: 0;
   }
-  .event-band {
+  .event-band,
+  .crisis-band {
     grid-column: 2;
   }
   /* A fate's objective is under its name and progress, as beside them it had a word to a line. */
