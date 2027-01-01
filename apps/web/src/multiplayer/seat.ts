@@ -29,6 +29,7 @@
  */
 
 import { isOwnAffair, isPrivateAsk, isPublicAsk, surfaceFor } from '../surfaces.js'
+import { asksOf } from '@arcs/engine'
 import type { Continue, FactionId } from '@arcs/engine'
 
 export type SeatView =
@@ -47,16 +48,22 @@ function seatOf(view: SeatView): FactionId | null {
 /**
  * Whether this client may answer the ask in front of it.
  *
- * Hotseat plays every seat, so it always may. A joined client may only when the ask names its own
- * faction — which is also true on `multiAsk`, where it may act if any of the asks is its.
+ * Hotseat plays every seat, so it always may. A joined client may only when its own faction is
+ * asked, alone or with others (`Ask.also`).
  */
 export function canAct(cont: Continue, view: SeatView): boolean {
   if (view.kind === 'hotseat') return true
   const mine = seatOf(view)
-  if (mine === null) return false
-  if (cont.kind === 'ask') return cont.faction === mine
-  if (cont.kind === 'multiAsk') return cont.asks.some((a) => a.faction === mine)
-  return false
+  return asksOf(cont).some((ask) => ask.faction === mine)
+}
+
+/**
+ * Everyone the game is waiting on, as this client has it. One browser playing every seat answers for
+ * one at a time, so there it is the first of them.
+ */
+export function waitedOn(cont: Continue, view: SeatView): readonly FactionId[] {
+  const asked = asksOf(cont).map((ask) => ask.faction)
+  return view.kind === 'hotseat' ? asked.slice(0, 1) : asked
 }
 
 /** Whether this screen may say "your" of what is `faction`'s. One browser playing every seat may. */
@@ -76,6 +83,11 @@ export function isYours(faction: string, view: SeatView): boolean {
  * own affair is nobody's to wait on (`isOwnAffair`).
  */
 export function viewFor(cont: Continue, view: SeatView, bots: readonly FactionId[] = []): Continue {
+  // Of several asked at once, this client's own, and the first for one that has none or plays all.
+  if (cont.kind === 'ask' && cont.also !== undefined) {
+    const { also, ...first } = cont
+    return viewFor(also.find((ask) => ask.faction === seatOf(view)) ?? first, view, bots)
+  }
   if (view.kind === 'hotseat') {
     const hidden = cont.kind === 'ask' && bots.includes(cont.faction) && (isPrivateAsk(cont.actions) || isOwnAffair(cont.actions))
     return hidden ? { ...cont, actions: [] } : cont
@@ -101,14 +113,6 @@ export function viewFor(cont: Continue, view: SeatView, bots: readonly FactionId
     const surface = surfaceFor(cont)
     if (surface === undefined) return cont
     return isPublicAsk(cont.actions, surface) ? cont : { ...cont, actions: [] }
-  }
-  /*
-   * `multiAsk` is simultaneous decisions. Nothing emits it: the campaign's Summits, which it was
-   * kept for, ask one player at a time (docs/23). So this is not reachable, but leaving it to fall
-   * through would make the one case that most obviously needs a seat filter the one without one.
-   */
-  if (cont.kind === 'multiAsk') {
-    return { ...cont, asks: cont.asks.filter((a) => a.faction === seatOf(view)) }
   }
   return cont
 }

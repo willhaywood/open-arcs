@@ -68,7 +68,7 @@ interface CreateBody {
 
 /**
  * Body of `POST /games/:id/actions`. `takeBacks` is absent from pages older than undo, and `next`
- * from pages older than notifications.
+ * from pages older than notifications. `next` is a seat, or a list where several are asked at once.
  */
 interface AppendBody {
   seatToken?: unknown
@@ -191,7 +191,8 @@ export async function handle(request: Request, store: GameStore): Promise<Respon
     if (body.takeBacks !== undefined && !isCount(body.takeBacks)) {
       return bad(400, 'takeBacks must be a non-negative integer')
     }
-    if (body.next !== undefined && typeof body.next !== 'string') return bad(400, 'next must be a faction')
+    const next = typeof body.next === 'string' ? [body.next] : (body.next ?? [])
+    if (!isStringArray(next)) return bad(400, 'next must be a faction, or a list of them')
 
     const result = await store.append(
       decodeURIComponent(actions[1]!),
@@ -199,7 +200,7 @@ export async function handle(request: Request, store: GameStore): Promise<Respon
       body.expectedLength as number,
       body.action,
       body.takeBacks,
-      body.next,
+      next,
     )
 
     if (result.ok) return json(result)

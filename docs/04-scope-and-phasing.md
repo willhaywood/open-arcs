@@ -98,6 +98,11 @@ Summits are simultaneous negotiation between several players. HRF's `Continue` v
 error-prone change. Include it in phase 1 even though nothing emits it — an unused variant costs
 nothing.
 
+> **Built differently, 2027-01-02.** Summits ask one player at a time, and the first to need several
+> at once were the fate choices. By then the bots, the tests and the one-screen game all took one
+> question at a time, so the unused variant went, and an `Ask` carries the others in `also` instead
+> (docs/17 section 7d).
+
 ### 2.7 State has `act` even though phase 1 never leaves 0
 
 Campaign structure is acts (1–3) above chapters (1–5). HRF carries `var act : Int = 0` regardless.

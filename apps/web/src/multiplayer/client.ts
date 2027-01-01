@@ -145,8 +145,8 @@ export class MultiplayerClient {
    * turning it into an exception would make the ordinary case look like a failure at every call
    * site.
    *
-   * `next` is the seat the game asks now that the action is taken. The server cannot tell, and it
-   * is who to notify (docs/17 section 7c).
+   * `next` is who the game asks now that the action is taken: a seat, or a list where it asks
+   * several at once. The server cannot tell, and it is who to notify (docs/17 section 7c).
    */
   async append(
     gameId: string,
@@ -154,7 +154,7 @@ export class MultiplayerClient {
     expectedLength: number,
     action: string,
     takeBacks: number,
-    next?: string,
+    next?: string | readonly string[],
   ): Promise<AppendOutcome> {
     const res = await fetch(`${this.baseUrl}/games/${encodeURIComponent(gameId)}/actions`, {
       method: 'POST',

@@ -6,7 +6,7 @@
  * test here does.
  */
 
-import { applyExternal, replayGame, startGame } from '@arcs/engine'
+import { applyExternal, asksOf, replayGame, startGame, takeBackLock } from '@arcs/engine'
 import type { Action, FactionId, RuleResult } from '@arcs/engine'
 import { describe, expect, it } from 'vitest'
 
@@ -74,7 +74,50 @@ describe('drawing the fates', () => {
     }
   })
 
-  it('asks each player in turn order, offering their own two cards', () => {
+  it('asks everyone at once, and takes their answers in any order', () => {
+    const start = drawn(4, 3)
+    const { fateDraw } = campaignState(start.state)
+    expect(asksOf(start.continue).map((ask) => [ask.faction, ask.actions.map((a) => a['fate'])])).toEqual(
+      SEATS.map((f) => [f, fateDraw[f]]),
+    )
+    const last = (order: readonly FactionId[]): RuleResult => {
+      let r = start
+      for (const [i, faction] of order.entries()) {
+        expect(asksOf(r.continue).map((ask) => ask.faction)).toEqual(SEATS.filter((f) => order.indexOf(f) >= i))
+        r = applyExternal(r, asksOf(r.continue).find((ask) => ask.faction === faction)!.actions[1]!, registry)
+      }
+      return r
+    }
+    const inTurn = last(SEATS)
+    const mixed = last(['blue', 'white', 'red', 'yellow'])
+    const table = ({ state }: RuleResult) => ({
+      campaign: campaignState(state),
+      pieces: [state.figures, state.resources, state.courtCards, state.cards].map((t) => t.contents),
+      rng: state.rng,
+    })
+    expect(table(mixed)).toEqual(table(inTurn))
+    expect(mixed.continue).toEqual(inTurn.continue)
+    expect([...mixed.state.log].sort()).toEqual([...inTurn.state.log].sort())
+  })
+
+  it('refuses a second choice from a player who has made theirs', () => {
+    const start = drawn(3, 3)
+    const [, yellow] = asksOf(start.continue)
+    const r = applyExternal(start, yellow!.actions[0]!, registry)
+    expect(() => applyExternal(r, yellow!.actions[1]!, registry)).toThrow(/has no choice/)
+  })
+
+  it('lets a choice be taken back until the last one shows them all', () => {
+    let r = drawn(3, 3)
+    const locks = ['yellow', 'red', 'blue'].map((faction) => {
+      const before = r
+      r = applyExternal(r, asksOf(r.continue).find((a) => a.faction === faction)!.actions[0]!, registry)
+      return takeBackLock(before.state, r.state, faction as FactionId) !== undefined
+    })
+    expect(locks).toEqual([false, false, true])
+  })
+
+  it('asks each player in turn order where they answer one at a time, offering their own two cards', () => {
     let r = drawn(4, 3)
     const { fateDraw } = campaignState(r.state)
     const asked: FactionId[] = []

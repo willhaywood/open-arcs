@@ -19,8 +19,9 @@ Three properties the engine already has do most of the work:
   previously said 49 characters and 14 KB, which was roughly a third of the truth. The conclusion
   survives comfortably; the figure did not.)
 - **Turns are strictly sequential.** `state.current` names the one faction that may act. Nothing
-  simultaneous exists in the base game — `multiAsk` is a placeholder that nothing emits. So there
-  is no concurrent input to reconcile, no conflict resolution, no lockstep. Just "is it your turn".
+  simultaneous exists in the base game, so there is no concurrent input to reconcile, no conflict
+  resolution, no lockstep. Just "is it your turn". (The campaign has one exception since: section
+  7d.)
 
 Put together: multiplayer is *append a string to a list, tell the others*. That is the whole
 mechanic.
@@ -473,7 +474,9 @@ log. A zone made hidden later belongs in that list as well as in `observe.ts`. T
 covers the Pathfinder: a search is answered at once from the planet only the chooser knows, so a
 Clue placed or the Portal found locks it, while choosing the planet stays open to the chooser. The
 Informants exchange needs nothing of its own: the card that comes back is a card out of a rival's
-hand, or the rival's own choice.
+hand, or the rival's own choice. It also covers the last choice of a fate, which reveals everyone's.
+Until 2027-01-02 that one stayed open between acts, so the last player to choose could see the other
+fates and choose again. At setup a new Court card happened to lock it.
 
 The function is read-only and the rules never call it, so it changes no game and no save. Every
 client can run it, because every client replays the journal.
@@ -522,11 +525,12 @@ Every take-back is public, to every seat and spectator.
   an honest client would not have sent.
 
 The words come from replay. `takeBackHistory` in `apps/web/src/multiplayer/take-backs.ts` rebuilds
-the journal as it stood at each take-back: position `p` held the entry of the first later
-take-back at `p`, or else what the journal holds now. One forward replay of the whole history then
-gives each take-back the label of the option it was chosen from (the journal drops labels), the
-log lines it wrote, its place in today's log and its lock. Replay is deterministic, so every seat
-writes the same words.
+the journal as it stood at each take-back: position `p` held the entry of the first later take-back
+at `p`, or else what the journal holds now. One forward replay of the whole history then gives each
+take-back the label of the option it was chosen from (the journal drops labels), the log lines it
+wrote, its place in today's log and its lock. Replay is deterministic, so every seat writes the same
+words. A choice the others may not see (`PRIVATE_ASKS`), such as a fate, is "a secret choice" there
+and not its label, which would give it away.
 
 ### The client
 
@@ -651,7 +655,8 @@ all until the site is added to the Home Screen.
    message, signed by us and encrypted for that browser alone.
 
 **It tells a seat whenever the game waits on it**, not only at the start of a turn (chosen). A table
-stalls just as long on a question in somebody else's battle.
+stalls just as long on a question in somebody else's battle. Where several are asked at once
+(section 7d) each is told once, when it is first asked, and not again as the others answer.
 
 **The 20 seconds** (chosen) are for the undo and the quick answer. Saved games give the scale: a
 four-player base game into its fourth chapter handed play over 92 times, 21 to 25 to each player,
@@ -671,8 +676,9 @@ site whose messages do not.
   it. `device` is the browser's `PushSubscription` as JSON. Asking twice is asking once. A seat keeps
   its five newest. It is a 501 on a server with no signing key.
 - `POST /games/:id/seen` with `{ seatToken }` says the seat has the game in front of it.
-- `POST /games/:id/actions` takes an optional `next`. A page from before this leaves it out, and
-  nobody is told. A false one can only send a needless message to somebody at the same table.
+- `POST /games/:id/actions` takes an optional `next`: a seat, or a list of them where several are
+  asked at once. A page from before this leaves it out, and nobody is told. A false one can only
+  send a needless message to somebody at the same table.
 - A read from the start carries `pushKey`, the public half of the signing key, which a browser needs
   to subscribe. It is absent when notifications are off.
 - On Durable Objects there are two more tables, `device` and `ping`, created with the others when an
@@ -805,6 +811,45 @@ to 21 seconds after the move in each:
 
 Safari's service has not been tried, nor has Android. Neither has clicking the notification itself,
 which a browser only allows a person to do.
+
+## 7d. Several players asked at once
+
+The campaign has every player choose a fate in secret and then reveals them all, at setup and
+between acts. Online that was one player at a time, each waiting for the last. Since 2027-01-02 all
+are asked at once. The project owner asked for it after players did.
+
+**The engine.** An `Ask` may carry the others asked with it, in `also` (`C.askAll` makes one). It is
+still the first player's ask, so whatever takes one question at a time is unchanged: the bots, one
+screen, the forecasts and the tests. `asksOf` gives them all. The rule takes the answers in any
+order and after each asks whoever is left. The fates were dealt before the first choice, and nothing
+rolls or is shown until the last, so the order changes nothing but the order of the log's "chose a
+Fate card" lines. That was checked on 27 recorded campaigns, with 1,007 other orders of the same
+answers: each gave the same game. So it needs no new rules version, and a game in progress has it
+once its players reload.
+
+**The page.** `viewFor` gives each seat its own ask, and `canAct` lets any of those asked act. On
+one screen the choices are still made one at a time, as the players share it. The bar has a token
+for each player still to choose, and the seat badge names them.
+
+**Two answers at the same moment.** Both were made against the same journal length, so the server
+takes one and refuses the other. The page with the refused one reads the game again, and if its
+answer is still offered, sends it again (`again` in `session.ts`). Only an answer to a question
+asked of several is sent again. Any other conflict means the game went on without the move, and it
+is dropped as before. So is an answer already given on another of the player's devices.
+
+**Undo.** A choice can be taken back until another player acts, as anywhere. Once somebody else has
+chosen after it, it stands. The last choice, which reveals them all, is locked (section 7a).
+
+**Notifications.** Everyone asked is told once (section 7c). `next` and the push's `ping` are still
+one string where one seat is asked, and a list only for several, so a page or a server from before
+the list goes on working with the other. A take-back calls off every message that is waiting, and
+the next move starts them again. Nobody is told that a game was made, since that is not a move: the
+first messages go out with the first answer.
+
+Tests: `apps/web/test/at-once.test.ts` plays the choices through the store against the real server
+code; `fate-draw.test.ts` and `choose-fate.test.ts` in the campaign have the order and the lock; the
+server's `contract.ts` and `cloudflare.test.ts` have who is told. On 2027-01-02 a four-player game
+was played on a local Worker, with one answer held back until another had landed: both counted.
 
 ## 8. Suggested path
 

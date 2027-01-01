@@ -215,11 +215,12 @@ export interface GameStore {
    * loaded before take-backs existed is refused once a game has one, rather than appending to a
    * journal it has wrong.
    *
-   * `next` is the seat the game asks now, by the mover's own replay, since only the engine can tell.
-   * If it is another seat and has devices, they are told once `PING_DELAY` has passed with nothing
-   * appended, taken back or `seen` in between. It is checked against nothing: the worst a false one
-   * does is send a needless message to somebody at the same table. Absent, as it is from a page
-   * older than notifications, nobody is told.
+   * `next` is the seats the game asks now, by the mover's own replay, since only the engine can
+   * tell. Each but the mover's that has devices is told once `PING_DELAY` has passed, unless it says
+   * it has `seen` the game, or an append leaves it out, or the move is taken back. A seat that was
+   * asked before the move as well, as one of several asked at once, is not told twice: its delay runs
+   * on. It is checked against nothing: the worst a false one does is send a needless message to
+   * somebody at the same table. Absent, as it is from a page older than notifications, nobody is told.
    */
   append(
     gameId: GameId,
@@ -227,7 +228,7 @@ export interface GameStore {
     expectedLength: number,
     action: string,
     takeBacks?: number,
-    next?: string,
+    next?: readonly string[],
   ): Promise<AppendResult>
 
   /**

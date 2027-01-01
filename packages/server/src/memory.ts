@@ -43,8 +43,8 @@ interface Game {
   names: Names
   /** The devices to tell, by the seat they are for. */
   readonly devices: Map<string, readonly Device[]>
-  /** The seat about to be told, and the timer that will tell it. */
-  ping?: { readonly faction: string; readonly timer: ReturnType<typeof setTimeout> }
+  /** The seats being waited on that have devices: the timer that will tell each, until it has. */
+  readonly pings: Map<string, ReturnType<typeof setTimeout> | undefined>
   readonly watchers: Set<OnAppend>
 }
 
@@ -63,6 +63,7 @@ export class MemoryStore implements GameStore {
       record: [],
       names,
       devices: new Map(),
+      pings: new Map(),
       watchers: new Set(),
     })
     return { gameId, seats }
@@ -95,7 +96,7 @@ export class MemoryStore implements GameStore {
     expectedLength: number,
     action: string,
     takeBacks = 0,
-    next?: string,
+    next: readonly string[] = [],
   ): Promise<AppendResult> {
     const game = this.games.get(gameId)
     if (game === undefined) return { ok: false, reason: 'no-such-game' }
@@ -116,7 +117,7 @@ export class MemoryStore implements GameStore {
     }
     game.journal.push(action)
     const length = game.journal.length
-    this.nowAsking(game, next === seat.faction ? undefined : next)
+    this.nowAsking(game, next.filter((faction) => faction !== seat.faction))
     // Notified after the append, so a watcher that immediately reads sees the entry it was told of.
     for (const watcher of game.watchers) watcher(length)
     return { ok: true, length }
@@ -137,7 +138,7 @@ export class MemoryStore implements GameStore {
     game.journal.pop()
     game.record.push({ at: game.journal.length, entry: last })
     // Play is back with the seat that took it back.
-    this.nowAsking(game, undefined)
+    this.nowAsking(game, [])
     const length = game.journal.length
     for (const watcher of game.watchers) watcher(length)
     return { ok: true, length, takeBacks: game.record.length }
@@ -172,20 +173,34 @@ export class MemoryStore implements GameStore {
     if (game === undefined) return { ok: false, reason: 'no-such-game' }
     const seat = game.seats.find((s) => s.seatToken === seatToken)
     if (seat === undefined) return { ok: false, reason: 'bad-seat' }
-    if (game.ping?.faction === seat.faction) this.nowAsking(game, undefined)
+    if (game.pings.has(seat.faction)) this.settle(game, seat.faction)
     return { ok: true }
   }
 
-  /** Play has moved. Whoever was about to be told no longer is, and `faction`'s devices are next. */
-  private nowAsking(game: Game, faction: string | undefined): void {
-    clearTimeout(game.ping?.timer)
-    delete game.ping
-    if (faction === undefined || (game.devices.get(faction) ?? []).length === 0) return
-    game.ping = { faction, timer: setTimeout(() => void this.tell(game, faction), PING_DELAY) }
+  /**
+   * Play has moved, and the game waits on `asked`. Any other seat is told nothing now, and one that
+   * was already asked goes on as it was. The devices of the rest are next.
+   */
+  private nowAsking(game: Game, asked: readonly string[]): void {
+    for (const faction of [...game.pings.keys()]) {
+      if (asked.includes(faction)) continue
+      this.settle(game, faction)
+      game.pings.delete(faction)
+    }
+    for (const faction of asked) {
+      if (game.pings.has(faction) || (game.devices.get(faction) ?? []).length === 0) continue
+      game.pings.set(faction, setTimeout(() => void this.tell(game, faction), PING_DELAY))
+    }
+  }
+
+  /** The seat knows that it is waited on, so its devices are not told, now or as others answer. */
+  private settle(game: Game, faction: string): void {
+    clearTimeout(game.pings.get(faction))
+    game.pings.set(faction, undefined)
   }
 
   private async tell(game: Game, faction: string): Promise<void> {
-    delete game.ping
+    this.settle(game, faction)
     if (this.push === undefined) return
     const gone = await sendPing(this.push, game.devices.get(faction) ?? [], game.names[faction] ?? faction)
     for (const [seat, devices] of game.devices) {

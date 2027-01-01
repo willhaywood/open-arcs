@@ -50,7 +50,7 @@ function play(script: string): {
       continue
     }
     const c = top.continue
-    const options = c.kind === 'ask' ? c.actions : c.kind === 'multiAsk' ? c.asks[0]!.actions : []
+    const options = c.kind === 'ask' ? c.actions : []
     const forward = options.filter((o) => !ESCAPES.includes(o.type))
     pick = (Math.imul(pick, 1103515245) + 12345) >>> 0
     const action = forward[pick % forward.length]!

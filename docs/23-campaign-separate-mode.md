@@ -1163,7 +1163,7 @@ needs nothing new.
 - The Summit ends when every player has passed in a row. An offer, accepted or refused, starts
   that count again.
 
-Every question is an ordinary ask of one player. `multiAsk` still has nothing emitting it.
+Every question is an ordinary ask of one player.
 
 **What the engine gained.** Nothing: no engine source is touched. `events.ts` and
 `court.ts` each lead to the Summit's offer and name what follows it, and the Summit itself is
@@ -2599,7 +2599,8 @@ III, and bots.
 **Readings.**
 
 - **Turn order** for the choice. The rulebook has everyone choose secretly and reveal at once, so
-  the order changes nothing a player can see.
+  the order changes nothing a player can see. (Since 2027-01-02 a joined game asks everyone at once:
+  docs/17 section 7d.)
 
 **Not built, or open.**
 
@@ -4170,6 +4171,7 @@ to their rivals and takes the new Fate Set.
 
 - **Turn order** for the draw and the choice. The rulebook has everyone choose secretly and reveal
   at once, so the order changes nothing a player can see. The initiative has already moved (step E).
+  (Since 2027-01-02 a joined game asks everyone at once: docs/17 section 7d.)
 - **What a Fate Set holds** beyond the cards Act I uses (its Act II objective, Resolution and
   ability cards) is Act II's, so "scrap the rest" and "take the new set" change nothing here.
   Section 26 handles Resolution cards the same way.

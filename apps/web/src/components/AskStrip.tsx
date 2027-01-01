@@ -94,18 +94,6 @@ export function AskStrip({
     )
   }
 
-  if (cont.kind === 'multiAsk') {
-    return (
-      <div className="at-tray ask-strip">
-        <div className="at-inner">
-          <div className="strip-actions">
-            <span className="strip-reason">Simultaneous decisions are not built.</span>
-          </div>
-        </div>
-      </div>
-    )
-  }
-
   /*
    * Any other non-ask renders nothing: the turn chip and the seat badge already say whose move
    * it is, and the bot events pace what is happening. Nothing consumed the old "Engine is

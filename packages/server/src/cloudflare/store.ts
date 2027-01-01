@@ -83,7 +83,7 @@ export class DurableObjectStore implements GameStore {
     expectedLength: number,
     action: string,
     takeBacks?: number,
-    next?: string,
+    next?: readonly string[],
   ): Promise<AppendResult> {
     const res = await this.object(gameId).fetch(
       new Request(`${DurableObjectStore.BASE}/append`, {

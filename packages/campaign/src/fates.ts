@@ -83,7 +83,7 @@ import {
   courtCard,
   shuffle,
 } from '@arcs/engine'
-import type { Action, FactionId, GameState, RuleResult } from '@arcs/engine'
+import type { Action, Ask, FactionId, GameState, RuleResult } from '@arcs/engine'
 
 import { IMPERIAL_FOUNDRIES } from './admiral.js'
 import { IMPERIAL_PROTECTORS } from './control.js'
@@ -1160,8 +1160,8 @@ export const KeepFate = (faction: FactionId, fate: FateId, then: Action): Action
 /**
  * Setup step 2B, when the options ask for the fates to be drawn: "Each player draws 2 'A' Fate
  * cards ... and chooses one secretly. After everyone chooses, reveal them." The eight Act I fates
- * are shuffled and dealt two to each player in turn order, and each is asked in turn order which
- * to keep. The log names no fate until the last has chosen. The fates not kept go back to the box.
+ * are shuffled and dealt two to each player in turn order, and all are asked at once which to
+ * keep. The log names no fate until the last has chosen. The fates not kept go back to the box.
  */
 export function dealFates(state: GameState, then: Action): RuleResult {
   const [deck, rng] = shuffle(state.rng, FATES)
@@ -1187,19 +1187,18 @@ export function performKeepFate(state: GameState, action: Action): RuleResult {
   return keepNext(kept, action['then'] as Action)
 }
 
-/** The next player still holding two Fate cards chooses; once nobody is, the fates are revealed. */
+/** Everyone still holding two Fate cards chooses; once nobody is, the fates are revealed. */
 function keepNext(state: GameState, then: Action): RuleResult {
   const { fateDraw } = campaignState(state)
-  const next = state.factions.find((faction) => fateDraw[faction]?.length === FATE_CARDS_DRAWN)
-  if (next === undefined) return { state: revealFates(state), continue: C.then(then) }
-  return {
-    state,
-    continue: C.ask(
-      next,
-      fateDraw[next]!.map((fate) => KeepFate(next, fate, then)),
+  const choice = (faction: FactionId): Ask =>
+    C.ask(
+      faction,
+      fateDraw[faction]!.map((fate) => KeepFate(faction, fate, then)),
       'Choose your fate',
-    ),
-  }
+    )
+  const [next, ...others] = state.factions.filter((faction) => fateDraw[faction]?.length === FATE_CARDS_DRAWN)
+  if (next === undefined) return { state: revealFates(state), continue: C.then(then) }
+  return { state, continue: C.askAll([choice(next), ...others.map(choice)]) }
 }
 
 /**

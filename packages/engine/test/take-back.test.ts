@@ -31,7 +31,7 @@ function walk(seed: number, limit = 3000): Step[] {
   for (let i = 0; i < limit && !r.state.isOver; i++) {
     const c = r.continue
     const options: readonly Action[] =
-      c.kind === 'ask' ? c.actions : c.kind === 'multiAsk' ? c.asks[0]!.actions : c.kind === 'milestone' ? [c.action] : []
+      c.kind === 'ask' ? c.actions : c.kind === 'milestone' ? [c.action] : []
     if (options.length === 0) break
     const forward = options.filter((o) => !ESCAPES.includes(o.type))
     const from = forward.length > 0 ? forward : options

@@ -65,7 +65,7 @@ function toRoll(hits = 0): { entries: string[]; roller: string } {
   const entries: string[] = []
   for (let i = 0; i < 3000; i++) {
     const c = r.continue
-    const options = c.kind === 'ask' ? c.actions : c.kind === 'multiAsk' ? c.asks[0]!.actions : []
+    const options = c.kind === 'ask' ? c.actions : []
     const forward = options.filter((o) => !ESCAPES.includes(o.type))
     pick = (Math.imul(pick, 1103515245) + 12345) >>> 0
     const action = forward[pick % forward.length]!

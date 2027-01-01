@@ -462,6 +462,16 @@ button {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* A token to each player still to choose, where several do at once (`Choosing.tsx`). */
+.turn-badge.choosing {
+  --place: 20px;
+  align-items: center;
+  gap: 5px;
+  pointer-events: auto;
+}
+.choosing .turn-badge-label {
+  margin-right: 3px;
+}
 /* Narrow screens give up the center slot rather than a third row of header. */
 @media (max-width: 900px) {
   .turn-badge {
