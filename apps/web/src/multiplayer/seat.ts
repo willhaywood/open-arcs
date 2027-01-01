@@ -59,6 +59,11 @@ export function canAct(cont: Continue, view: SeatView): boolean {
   return false
 }
 
+/** Whether this screen may say "your" of what is `faction`'s. One browser playing every seat may. */
+export function isYours(faction: string, view: SeatView): boolean {
+  return view.kind === 'hotseat' || seatOf(view) === faction
+}
+
 /**
  * The continuation as this client may see it.
  *

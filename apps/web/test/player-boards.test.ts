@@ -93,6 +93,18 @@ function boardOf(markup: string, faction: FactionId): string {
 const escaped = (name: string): string => name.replace(/&/g, '&amp;').replace(/'/g, '&#x27;')
 
 describe('the player boards', () => {
+  it("say whose city covers a slot, on everyone's board", () => {
+    // The full board is the acting player's, who need not be the one reading it.
+    const state = afterSetup(5)
+    const markup = renderToStaticMarkup(createElement(PlayerBoards, { state, current: 'yellow' }))
+    for (const f of SEATS) {
+      const tips = [...boardOf(markup, f).matchAll(/title="(Covered by[^"]*)"/g)].map((m) => m[1]!)
+      expect(tips.length, f).toBeGreaterThan(0)
+      for (const tip of tips) expect(tip).toMatch(new RegExp(`^Covered by one of ${f}&#x27;s cities — \\d more must be built to (open|earn) `))
+    }
+    expect(markup).not.toContain('your cities')
+  })
+
   it('show every player\'s Guild cards and lore, on the full board and on the compact ones', () => {
     const { state, guild, lore } = everyoneHolding()
     expect(Object.keys(lore)).toHaveLength(4)

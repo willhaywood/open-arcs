@@ -2,6 +2,7 @@ import React from 'react'
 import { createRoot } from 'react-dom/client'
 
 import { App } from './App.js'
+import { CrashGuard } from './components/CrashGuard.js'
 import { TapTip } from './components/TapTip.js'
 import { fromHomeScreen } from './home-screen.js'
 import { MULTIPLAYER_URL } from './multiplayer/config.js'
@@ -65,7 +66,9 @@ document.documentElement.classList.toggle('from-home-screen', fromHomeScreen() =
 
 createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <App />
-    <TapTip />
+    <CrashGuard>
+      <App />
+      <TapTip />
+    </CrashGuard>
   </React.StrictMode>,
 )

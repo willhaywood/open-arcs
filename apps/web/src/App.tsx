@@ -47,6 +47,7 @@ import { canAct, viewFor } from './multiplayer/seat.js'
 import { namedAsk, playerName } from './names.js'
 import { setupLabel } from './setups.js'
 import { pastScreens } from './past-screens.js'
+import { saveGame } from './save-file.js'
 import { dialogFor, owns } from './surfaces.js'
 import { colorOf } from './theme.js'
 import { store, useGame, useInterlude, useMissed, useNames, useReplay } from './store.js'
@@ -164,17 +165,6 @@ export function App(): JSX.Element {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [logOpen])
-
-  function saveGame(): void {
-    const json = store.toJSON()
-    if (json === null) return
-    const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }))
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `arcs-${Date.now()}.json`
-    a.click()
-    URL.revokeObjectURL(url)
-  }
 
   async function loadGame(file: File | undefined): Promise<void> {
     if (file === undefined) return

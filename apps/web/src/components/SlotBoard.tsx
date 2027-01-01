@@ -41,7 +41,7 @@ import { CITIES_PER_FACTION, groupSlots, slotRow } from '../slots.js'
 import type { SlotInfo } from '../slots.js'
 import { store } from '../store.js'
 import { useModalDrag } from '../modal-drag.js'
-import { colorOf, figureArt } from '../theme.js'
+import { colorOf, coveredTip, figureArt } from '../theme.js'
 import { asset } from '../assets.js'
 import { tokenArt } from '../golems.js'
 import type { TokenArt } from '../golems.js'
@@ -235,8 +235,11 @@ export function SlotBoard({ state, cont }: { state: GameState; cont: Continue })
                 className={`sb-group${group.locked ? ' locked' : ''}`}
                 title={
                   group.locked
-                    ? `Covered by one of your cities — build ${group.needs - built} more to open ` +
-                      `${group.items.length > 1 ? `these ${group.items.length} slots` : 'this slot'}`
+                    ? coveredTip(
+                        faction,
+                        group.needs - built,
+                        group.items.length > 1 ? `open these ${group.items.length} slots` : 'open this slot',
+                      )
                     : undefined
                 }
               >

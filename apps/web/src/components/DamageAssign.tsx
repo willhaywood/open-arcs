@@ -33,6 +33,7 @@ import { Location, RAILGUN_ARRAYS, WARDENS_LEVY, battleFleet, contentsOf, hasLor
 import type { Action, ColorId, FactionId, GameState } from '@arcs/engine'
 
 import { rolledAt } from '../dice-throw.js'
+import { isYours } from '../multiplayer/seat.js'
 import { named, playerName } from '../names.js'
 import { store } from '../store.js'
 import { SEAT_ART, colorOf, figureArt, piecesName } from '../theme.js'
@@ -221,6 +222,10 @@ function FlagshipInBattle({
   return <FlagshipPanel flagship={flagship} faction={faction} picks={hits === undefined ? undefined : { hits }} />
 }
 
+/** The attacker's side: `yours` to the player attacking, and by its player to one who is watching. */
+const attackingForce = (faction: string, yours: string): string =>
+  isYours(faction, store.seatView()) ? yours : piecesName(faction, 'force')
+
 /** What the hits waiting may be placed on, by what is offered: pieces in the system, on a Flagship board, or both. */
 function assignPrompt(state: GameState, ctx: Ctx, hits: readonly Action[]): string | undefined {
   const phase = hits[0]?.['phase'] as 'self' | 'ships' | 'buildings' | undefined
@@ -229,7 +234,11 @@ function assignPrompt(state: GameState, ctx: Ctx, hits: readonly Action[]): stri
   // The holder of Judge's Chosen may have the Judge's Flagship attacking, beside their own or not.
   const owners = [...new Set(onBoards.map((a) => parseFigureId(String(a['target'])).color))]
   const board =
-    owners.length > 1 ? 'a Flagship board' : owners[0] === ctx.faction ? 'your Flagship board' : `${playerName(owners[0] ?? '')}'s Flagship board`
+    owners.length > 1
+      ? 'a Flagship board'
+      : owners[0] === ctx.faction && isYours(ctx.faction, store.seatView())
+        ? 'your Flagship board'
+        : `${playerName(owners[0] ?? '')}'s Flagship board`
   const some = (n: number, one: string): string => `Assign ${n} ${one}${n === 1 ? '' : 's'}`
   switch (phase) {
     case undefined:
@@ -239,7 +248,7 @@ function assignPrompt(state: GameState, ctx: Ctx, hits: readonly Action[]): stri
         return `${some(ctx.self, 'self-hit')} — the ships on Warden's Levy are hit first`
       }
       return `${some(ctx.self, 'self-hit')} — pick ${
-        boarded === 0 ? 'ships from your force' : boarded < hits.length ? `ships, or pieces on ${board}` : `pieces on ${board}`
+        boarded === 0 ? `ships from ${attackingForce(ctx.faction, 'your force')}` : boarded < hits.length ? `ships, or pieces on ${board}` : `pieces on ${board}`
       }`
     case 'ships':
       return `${some(ctx.ships, 'hit')} to ${piecesName(ctx.enemy, 'ships')}`
@@ -348,7 +357,7 @@ export function DamageAssign({
           <div className={`da-prompt${phase === 'self' ? ' warn' : ''}`}>{prompt}</div>
 
           <Force
-            label="Your force"
+            label={attackingForce(ctx.faction, 'Your force')}
             color={ctx.faction}
             pieces={mine}
             onBoard={onBoard}
@@ -424,7 +433,7 @@ export function Forces({
   return (
     <>
       <Force
-        label="Your force"
+        label={attackingForce(faction, 'Your force')}
         color={faction}
         pieces={rosterFor(state, system, faction, true, [])}
         onBoard={onBoard}

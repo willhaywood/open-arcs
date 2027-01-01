@@ -10423,6 +10423,55 @@ button.portal-secret:hover {
   stroke-dasharray: 9 7;
 }
 
+/* --- the page that could not be drawn (CrashGuard) --------------------------------------------- */
+.crash {
+  box-sizing: border-box;
+  width: calc(100% - 24px);
+  max-width: 520px;
+  margin: 12vh auto 0;
+  padding: 26px 28px;
+  border: 1px solid var(--gold-dim);
+  border-radius: 12px;
+  background: #0b0d13;
+}
+.crash h1 {
+  margin: 0 0 12px;
+  color: var(--gold);
+  font-family: var(--font-display);
+  font-size: 22px;
+}
+.crash p {
+  margin: 0;
+  line-height: 1.5;
+}
+.crash-ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 20px 0;
+}
+.crash-ways .ghost {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: none;
+  color: var(--text);
+}
+.crash-ways .ghost:hover {
+  border-color: var(--gold);
+}
+.crash p:is(.crash-note, .crash-error) {
+  color: var(--muted);
+  font-size: 13px;
+}
+.crash p.crash-error {
+  margin-top: 12px;
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
 /* --- phones ------------------------------------------------------------------
  *
  * Two shapes, one set of rules (docs/10 section 2ca). Upright is 640px wide or less. Sideways is

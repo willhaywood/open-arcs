@@ -40,6 +40,14 @@ export function piecesName(color: ColorId | string, kind: 'ships' | 'buildings' 
 }
 
 /**
+ * The tip of what a city covers on a player's board. It names them, as the boards are everybody's to
+ * read: "Covered by one of Alex's cities — 2 more must be built to open this slot".
+ */
+export function coveredTip(faction: string, more: number, opens: string): string {
+  return `Covered by one of ${playerName(faction)}'s cities — ${more} more must be built to ${opens}`
+}
+
+/**
  * A number for the screen, with a true minus sign: "−13", not "-13". Campaign Power can go below
  * 0, and the losses that take it there are already printed "−13 power".
  */
