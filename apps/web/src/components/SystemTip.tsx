@@ -22,11 +22,13 @@ import { useEffect, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import { createPortal } from 'react-dom'
 
+import { blightCrisisIn, sidesOf } from '../crisis-forecast.js'
 import { systemName } from '../names.js'
 import { store } from '../store.js'
 import { systemControl } from '../system-control.js'
 import type { SystemControl } from '../system-control.js'
 import { colorName, figureArt } from '../theme.js'
+import { EffectMark } from './CrisisTable.js'
 import { rumorSeen } from './Rumors.js'
 
 /** How long the pointer rests on a system before its tip shows, in milliseconds. */
@@ -149,6 +151,7 @@ export function SystemTip({
 export function SystemFacts({ state, system }: { state: GameState; system: SystemId }): JSX.Element {
   const control = systemControl(state, system)
   const rumor = rumorSeen(state, system, store.seatView())
+  const crisis = blightCrisisIn(state, system)
   return (
     <>
       <div className="sys-tip-title">{systemName(control.system).replace(/^the /, 'The ')}</div>
@@ -369,6 +372,24 @@ export function SystemFacts({ state, system }: { state: GameState; system: Syste
             </div>
           ) : null}
         </>
+      ) : null}
+      {crisis !== undefined ? (
+        // Campaign: what a Blight Crisis would do here as the board stands, a line to a side.
+        <div className="sys-tip-row crisis">
+          <span className="sys-tip-label">Crisis</span>
+          <div>
+            {`${crisis.hits} hit${crisis.hits === 1 ? '' : 's'}`}
+            {sidesOf(state)
+              .filter((side) => crisis.effects[side] !== undefined)
+              .map((side) => (
+                <div key={side}>
+                  {crisis.effects[side]!.map((effect) => (
+                    <EffectMark key={effect.says} who={side} effect={effect} />
+                  ))}
+                </div>
+              ))}
+          </div>
+        </div>
       ) : null}
     </>
   )

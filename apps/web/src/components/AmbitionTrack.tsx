@@ -361,6 +361,8 @@ export function AmbitionTrack({
   cont,
   view,
   onEmpire,
+  onCrises,
+  crises = false,
 }: {
   state: GameState
   cont?: Continue
@@ -368,6 +370,10 @@ export function AmbitionTrack({
   view?: SeatView
   /** Campaign: opens the Empire sheet from a panel at the foot of the column. */
   onEmpire?: (() => void) | undefined
+  /** Campaign: opens and closes the table of what the Crises would do, where there is one. */
+  onCrises?: (() => void) | undefined
+  /** Whether that is open. */
+  crises?: boolean
 }): JSX.Element {
   const [artBroken, setArtBroken] = useState(false)
   /*
@@ -584,9 +590,20 @@ export function AmbitionTrack({
   const empire =
     onEmpire === undefined ? null : (
       <>
-        <button type="button" className="empire-panel" onClick={onEmpire}>
-          Empire
-        </button>
+        <div className="empire-row">
+          <button type="button" className="empire-panel" onClick={onEmpire}>
+            Empire
+          </button>
+          <button
+            type="button"
+            className={crises ? 'empire-panel crises on' : 'empire-panel crises'}
+            aria-expanded={crises}
+            disabled={onCrises === undefined}
+            onClick={onCrises}
+          >
+            Crisis
+          </button>
+        </div>
         <MartialLawPanel state={state} />
         <GuildSupremacyPanel state={state} />
         <EconomyPanel state={state} />
