@@ -860,10 +860,10 @@ what a player could see of it. What was missing and is now drawn:
   shown while it is in force, in the order they resolve (`fateEdictsInForce`), so a new one needs
   only its line in `EDICTS` and a note of what it does (`EDICT_NOTE`).
   Under the players' standing it has the Imperial ships (2027-01-01): how many of the 15 are left to
-  place, and where the others are (`imperial-ships.ts`). Besides the map and a player's Trophies,
+  place, and where the others are (`piece-supply.ts`). Besides the map and a player's Trophies,
   one may be a Captive (Happy Hosts), on a card (The Dead Live, Blight Hunger) or out of the game
   (Seek the Portal). The questions that place some say how many they will, which is no more than
-  are left.
+  are left. The 24 Blight are told the same way below them, with what happens once none are left.
 - **The Bargain** is a card shelf like Secure, listing the cards a rival leads on.
 - **Scoring.** The chapter screen has a line for each objective marker and how far the scoring
   moved it, and the screen that ends the act says how far short each objective stopped.

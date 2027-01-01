@@ -1,30 +1,30 @@
 /**
- * Where the Empire's ships are, for its sheet and for the questions that place some. There are only
- * so many, and a card that places more than are left places what there is.
+ * Where the pieces nobody plays are, the Empire's ships and the Blight, for the Empire sheet and for
+ * the questions that place some. There are only so many of each.
  *
  * Nothing in it is hidden from anyone: every one of these places is on the table.
  */
 
 import { Location, parseFigureId } from '@arcs/engine'
-import type { GameState } from '@arcs/engine'
+import type { ColorId, GameState, Piece } from '@arcs/engine'
 
-/** How many Imperial ships are in each place one can be. */
-export interface ImperialShips {
+/** How many of a kind of piece are in each place one can be. */
+export interface PieceSupply {
   /** In the supply, to be placed. */
   readonly left: number
   readonly map: number
   readonly trophies: number
   /** Happy Hosts takes ships as Captives. */
   readonly captives: number
-  /** Out of the game: the Pathfinder's Seek the Portal may scrap some. */
+  /** Out of the game: the Pathfinder's Seek the Portal may scrap some ships. */
   readonly scrapped: number
   /** Anywhere else, which is on a card, as The Dead Live and Blight Hunger hold some. */
   readonly cards: number
 }
 
-export function imperialShips(state: GameState): ImperialShips {
-  const places = new Map<string, keyof ImperialShips>([
-    [Location.reserve('empire'), 'left'],
+function supplyOfPiece(state: GameState, color: ColorId, piece: Piece): PieceSupply {
+  const places = new Map<string, keyof PieceSupply>([
+    [Location.reserve(color), 'left'],
     [Location.scrap(), 'scrapped'],
     ...state.board.systems.map((s) => [Location.system(s), 'map'] as const),
     ...state.factions.map((f) => [Location.trophies(f), 'trophies'] as const),
@@ -33,15 +33,18 @@ export function imperialShips(state: GameState): ImperialShips {
   const count = { left: 0, map: 0, trophies: 0, captives: 0, scrapped: 0, cards: 0 }
   for (const [at, pieces] of state.figures.contents) {
     for (const id of pieces) {
-      const { color, piece } = parseFigureId(id)
-      if (color === 'empire' && piece === 'Ship') count[places.get(at) ?? 'cards'] += 1
+      const figure = parseFigureId(id)
+      if (figure.color === color && figure.piece === piece) count[places.get(at) ?? 'cards'] += 1
     }
   }
   return count
 }
 
+export const imperialShips = (state: GameState): PieceSupply => supplyOfPiece(state, 'empire', 'Ship')
+export const blightSupply = (state: GameState): PieceSupply => supplyOfPiece(state, 'blights', 'Blight')
+
 /** What is not in the supply, in words: "8 on the map, 2 held as Trophies". */
-export function imperialShipsOut({ map, trophies, captives, cards, scrapped }: ImperialShips): string {
+export function outOfSupply({ map, trophies, captives, cards, scrapped }: PieceSupply): string {
   const others = [
     [trophies, `held as ${trophies === 1 ? 'a Trophy' : 'Trophies'}`],
     [captives, `held as ${captives === 1 ? 'a Captive' : 'Captives'}`],

@@ -15,6 +15,7 @@
 
 import {
   ADVOCATES_DEMAND,
+  BLIGHT_PIECES,
   CALL_FOR_ARMISTICE,
   CAPTIVE_RELEASE,
   CLOSED_AND_OPEN_ECONOMY,
@@ -78,9 +79,9 @@ import {
   policyCards,
 } from '../campaign-art.js'
 import { fateSheet, progressOf } from '../fates.js'
-import { imperialShips, imperialShipsOut } from '../imperial-ships.js'
 import { useModalDrag } from '../modal-drag.js'
 import { playerName } from '../names.js'
+import { blightSupply, imperialShips, outOfSupply } from '../piece-supply.js'
 import { colorOf, textOn } from '../theme.js'
 import { ArtZoom } from './ArtZoom.js'
 import type { ArtCard } from './ArtZoom.js'
@@ -210,6 +211,7 @@ export function EmpireSheetBody({
   const decided = held.council === 'decided'
   const roll = held.lastEvent
   const ships = imperialShips(state)
+  const blight = blightSupply(state)
   const quorum = edictInForce(state, IMPERIAL_QUORUM)
   const doctrine = faithInForce(state)?.doctrine
   // The laws a fate brought into force, by its card: Imperial Protectors by the Steward's Act I
@@ -296,8 +298,17 @@ export function EmpireSheetBody({
           Imperial Ships <em>{`${ships.left} of ${IMPERIAL_SHIPS} left`}</em>
         </h3>
         <p className="es-say">
-          {`${imperialShipsOut(ships)}. A card that places Imperial ships places no more than are left.`}
+          {`${outOfSupply(ships)}. A card that places Imperial ships places no more than are left.`}
           {ships.trophies > 0 ? ' Trophies come back once Warlord is scored, or the act ends.' : null}
+        </p>
+      </section>
+
+      <section className="es-sec">
+        <h3 className="es-head">
+          Blight <em>{`${blight.left} of ${BLIGHT_PIECES} left`}</em>
+        </h3>
+        <p className="es-say">
+          {`${outOfSupply(blight)}. With none left, the next one placed is taken from the player with the most Blight Trophies.`}
         </p>
       </section>
 

@@ -76,9 +76,9 @@ import { SEAT_ART, colorName, colorOf, figureArt } from '../theme.js'
 import { asset } from '../assets.js'
 import { hitPath, hitPolygon } from '../hit-areas.js'
 import type { HitCircle } from '../hit-areas.js'
-import { imperialShipsPlaced } from '../imperial-ships.js'
 import { listColumns, roomFor, unitsPerPixel } from '../map-view.js'
 import type { MapArea } from '../map-view.js'
+import { imperialShipsPlaced } from '../piece-supply.js'
 
 interface Props {
   state: GameState
