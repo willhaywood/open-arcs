@@ -31,6 +31,7 @@ import {
   GOLEMS_SATE_THEIR_APPETITE,
   IMPERIAL_FOUNDRIES,
   IMPERIAL_QUORUM,
+  IMPERIAL_SHIPS,
   IMPERIAL_SPONSOR,
   JUDGE_SETS_AGENDA,
   LORDS_GAIN_POWER,
@@ -77,6 +78,7 @@ import {
   policyCards,
 } from '../campaign-art.js'
 import { fateSheet, progressOf } from '../fates.js'
+import { imperialShips, imperialShipsOut } from '../imperial-ships.js'
 import { useModalDrag } from '../modal-drag.js'
 import { playerName } from '../names.js'
 import { colorOf, textOn } from '../theme.js'
@@ -207,6 +209,7 @@ export function EmpireSheetBody({
   const twoPlayer = state.factions.length === 2
   const decided = held.council === 'decided'
   const roll = held.lastEvent
+  const ships = imperialShips(state)
   const quorum = edictInForce(state, IMPERIAL_QUORUM)
   const doctrine = faithInForce(state)?.doctrine
   // The laws a fate brought into force, by its card: Imperial Protectors by the Steward's Act I
@@ -286,6 +289,16 @@ export function EmpireSheetBody({
             )
           })}
         </div>
+      </section>
+
+      <section className="es-sec">
+        <h3 className="es-head">
+          Imperial Ships <em>{`${ships.left} of ${IMPERIAL_SHIPS} left`}</em>
+        </h3>
+        <p className="es-say">
+          {`${imperialShipsOut(ships)}. A card that places Imperial ships places no more than are left.`}
+          {ships.trophies > 0 ? ' Trophies come back once Warlord is scored, or the act ends.' : null}
+        </p>
       </section>
 
       <section className="es-sec">
