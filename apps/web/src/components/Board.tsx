@@ -76,6 +76,7 @@ import { SEAT_ART, colorName, colorOf, figureArt } from '../theme.js'
 import { asset } from '../assets.js'
 import { hitPath, hitPolygon } from '../hit-areas.js'
 import type { HitCircle } from '../hit-areas.js'
+import { imperialShipsPlaced } from '../imperial-ships.js'
 import { listColumns, roomFor, unitsPerPixel } from '../map-view.js'
 import type { MapArea } from '../map-view.js'
 
@@ -2263,7 +2264,7 @@ export function Board({ state, cont, hintSlot = null }: Props): JSX.Element {
                 : placeType === 'turn/ships-place'
                   ? 'Place your ships — click a system you control'
                   : placeType === 'campaign/requisition'
-                    ? `Requisition Ships — click a system to place ${shipsRequisitioned(state)} Imperial ships`
+                    ? `Requisition Ships — click a system to place ${imperialShipsPlaced(state, shipsRequisitioned(state))}`
                     : placeType === 'campaign/parade-place'
                       ? 'Parade Fleets — click a system with a Free city to place your ships'
                       : placeType === 'campaign/golem-warrior'
@@ -2295,7 +2296,7 @@ export function Board({ state, cont, hintSlot = null }: Props): JSX.Element {
                                             : placeType === 'campaign/planet-breaker-resettle'
                                               ? `Resettle — click a ${courtCard(String([...uprising.map.values()][0]?.['card'])).suit ?? ''} planet you control to build a Free city there`
                                               : placeType === 'campaign/rogue-admirals-place'
-                                                ? `Rogue Admirals — click a system you control to place ${imperialPlacing(state)} Imperial ship${imperialPlacing(state) === 1 ? '' : 's'}`
+                                                ? `Rogue Admirals — click a system you control to place ${imperialShipsPlaced(state, 3)}`
                                                 : placeType === 'campaign/flagship-resettle-ship'
                                                   ? `Resettle — click a system with your pieces to place a ship (${fleetOnMap(state, String([...uprising.map.values()][0]?.['faction']))} of ${FLEET_REPLENISHED} on the map)`
                                                   : placeType === 'campaign/overlord-outrage'
@@ -3278,12 +3279,6 @@ function artFor(group: PieceGroup): string | null {
   const art = PIECE_ART[group.piece]
   if (art === undefined) return null
   return figureArt(group.color, group.seat === true ? SEAT_ART : art, group.damaged)
-}
-
-/** How many Imperial ships Rogue Admirals places: 3, or as many as the Empire's reserve holds. */
-function imperialPlacing(state: GameState): number {
-  const reserve = contentsOf(state.figures, Location.reserve('empire')).filter((id) => parseFigureId(id).piece === 'Ship')
-  return Math.min(3, reserve.length)
 }
 
 /** Group by colour + piece + damage, so fresh and damaged draw their own art. */

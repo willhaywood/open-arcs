@@ -112,7 +112,7 @@ const DEMANDED: Readonly<Record<Exclude<Policy, 'war'>, readonly Resource[]>> = 
   escalation: ['Material', 'Fuel', 'Weapon'],
 }
 
-/** How many Imperial ships the Policy of Escalation places. */
+/** How many Imperial ships the Policy of Escalation places, where that many are left. */
 export const shipsRequisitioned = (state: Pick<GameState, 'ext'>): number => (governsWithAuthority(state) ? 4 : 2)
 
 /** The Imperial Trust: a pile in the resource tracker, on the First Regent's tile. */
@@ -782,7 +782,8 @@ function requisitionShips(state: GameState, faction: FactionId, then: Action): R
     label: `Place Imperial ships in ${system}`,
   }))
   if (options.length === 1) return { state, continue: C.then(options[0]!) }
-  return { state, continue: C.ask(faction, options, `Requisition Ships: place ${shipsRequisitioned(state)} Imperial ships`) }
+  const n = Math.min(shipsRequisitioned(state), imperialReserve(state).length)
+  return { state, continue: C.ask(faction, options, `Requisition Ships: place ${n} Imperial ship${n === 1 ? '' : 's'}`) }
 }
 
 export function performRequisition(state: GameState, action: Action): RuleResult {

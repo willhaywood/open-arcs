@@ -520,6 +520,7 @@ describe('the Imperial Action', () => {
     let figures = state.figures
     for (const id of reserve.slice(1)) figures = move(figures, id, Location.system(elsewhere))
     const one = finishDemand(enforce({ ...state, figures }))
+    expect(one.continue.kind === 'ask' && one.continue.prompt).toBe('Requisition Ships: place 1 Imperial ship')
     const placed = advance(one.state, asked(one)[0]!, registry)
     expect(placed.state.log.some((l) => /^red placed 1 Imperial ship in /.test(l))).toBe(true)
 

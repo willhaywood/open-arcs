@@ -1374,7 +1374,7 @@ function Supply({ board, mini = false }: { board: FactionBoard; mini?: boolean }
           <span
             key={p.art}
             className={`pb-sup${p.n === 0 ? ' out' : ''}`}
-            title={`${p.n} of ${p.of} ${p.label} left in your supply`}
+            title={`${p.n} of ${p.of} ${p.label} left in ${playerName(board.faction)}'s supply`}
           >
             {art !== null ? <img className={`pb-sup-art ${p.art}`} src={art} alt={p.label} /> : null}
             <b>{p.n}</b>
