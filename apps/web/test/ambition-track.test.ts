@@ -59,7 +59,7 @@ describe('the ambition column', () => {
     expect(hasEmpire(state)).toBe(true)
     const markup = renderToStaticMarkup(createElement(AmbitionTrack, { state, onEmpire: () => {} }))
     expect(markup).toContain('class="empire-panel"')
-    expect(markup).toMatch(/class="empire-panel"[^>]*>Empire<\/button><button[^>]*>Crisis<\/button><\/div><\/div>$/)
+    expect(markup).toMatch(/class="empire-panel"[^>]*>Empire<\/button><button[^>]*>Crisis<\/button><button[^>]*>Edicts<\/button><\/div><\/div>$/)
   })
 
   it('has no Empire panel without one, as in a base game', () => {

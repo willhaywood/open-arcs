@@ -1,6 +1,6 @@
 /**
  * What the Crises would do as the board stands (docs/10 section 2cc): worked out by playing them
- * forward (`crisis-forecast.ts`), and told in the table under the map (`CrisisTable.tsx`), by the
+ * forward (`crisis-forecast.ts`), and told in the table under the map (`ForecastTable.tsx`), by the
  * marks on it and in a system's tip.
  *
  * The positions are from recorded games, so that what is told is beside what the engine did.
@@ -346,9 +346,10 @@ describe('where else it is told', () => {
   it('has a button under the map, beside the Empire’s, that says whether it is open', () => {
     const track = (props: object): string => renderToStaticMarkup(createElement(AmbitionTrack, { state: three, onEmpire: noop, ...props }))
     const button = (html: string): string => /<button[^>]*class="empire-panel crises[^>]*>Crisis<\/button>/.exec(html)![0]
-    expect(button(track({ onCrises: noop }))).toContain('aria-expanded="false"')
-    expect(button(track({ onCrises: noop }))).not.toContain('disabled')
-    expect(button(track({ onCrises: noop, crises: true }))).toContain('aria-expanded="true"')
+    expect(button(track({ onForecast: noop }))).toContain('aria-expanded="false"')
+    expect(button(track({ onForecast: noop }))).not.toContain('disabled')
+    expect(button(track({ onForecast: noop, forecast: 'crises' }))).toContain('aria-expanded="true"')
+    expect(button(track({ onForecast: noop, forecast: 'edicts' }))).toContain('aria-expanded="false"')
     // While an event is being resolved and in a replay there is nothing to open.
     expect(button(track({}))).toContain('disabled')
     expect(track({ onEmpire: undefined })).not.toContain('Crisis')
@@ -356,9 +357,11 @@ describe('where else it is told', () => {
 
   it('marks the systems with a Blight Crisis on the map while it is open', () => {
     const cont = { kind: 'ask' as const, faction: 'red' as FactionId, actions: [] as Action[] }
-    const marks = (crises?: readonly SystemId[]): number =>
-      renderToStaticMarkup(createElement(Board, { state: three, cont, crises })).split('class="sys-mark').length - 1
-    expect(marks()).toBe(0)
+    const marks = (systems: readonly SystemId[]): number =>
+      renderToStaticMarkup(createElement(Board, { state: three, cont, forecast: { systems, mark: 'struck' } })).split(
+        'class="sys-mark struck',
+      ).length - 1
+    expect(marks([])).toBe(0)
     expect(marks(crisisForecast(three).systems)).toBe(3)
   })
 

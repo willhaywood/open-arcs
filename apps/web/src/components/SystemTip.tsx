@@ -22,13 +22,14 @@ import { useEffect, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import { createPortal } from 'react-dom'
 
-import { blightCrisisIn, sidesOf } from '../crisis-forecast.js'
+import { blightCrisisIn } from '../crisis-forecast.js'
+import { sidesOf } from '../forecast.js'
 import { systemName } from '../names.js'
 import { store } from '../store.js'
 import { systemControl } from '../system-control.js'
 import type { SystemControl } from '../system-control.js'
 import { colorName, figureArt } from '../theme.js'
-import { EffectMark } from './CrisisTable.js'
+import { EffectMark } from './ForecastTable.js'
 import { rumorSeen } from './Rumors.js'
 
 /** How long the pointer rests on a system before its tip shows, in milliseconds. */

@@ -356,13 +356,20 @@ export function idealTip(state: GameState, ambition: Ambition, side: FaithfulSid
 /** Half the height of a declare flag on a phone (`.amb-flag`, two lines and 37px), in px. */
 const FLAG_HALF = 19
 
+/** Campaign: the two tables of what an event would do, and their buttons (docs/10 sections 2cc and 2cd). */
+export type Forecast = 'crises' | 'edicts'
+const FORECASTS: readonly (readonly [Forecast, string])[] = [
+  ['crises', 'Crisis'],
+  ['edicts', 'Edicts'],
+]
+
 export function AmbitionTrack({
   state,
   cont,
   view,
   onEmpire,
-  onCrises,
-  crises = false,
+  onForecast,
+  forecast = null,
 }: {
   state: GameState
   cont?: Continue
@@ -370,10 +377,10 @@ export function AmbitionTrack({
   view?: SeatView
   /** Campaign: opens the Empire sheet from a panel at the foot of the column. */
   onEmpire?: (() => void) | undefined
-  /** Campaign: opens and closes the table of what the Crises would do, where there is one. */
-  onCrises?: (() => void) | undefined
-  /** Whether that is open. */
-  crises?: boolean
+  /** Campaign: opens and closes the table of what the Crises or the Edicts would do, where there is one. */
+  onForecast?: ((which: Forecast) => void) | undefined
+  /** Which of them is open. */
+  forecast?: Forecast | null
 }): JSX.Element {
   const [artBroken, setArtBroken] = useState(false)
   /*
@@ -594,15 +601,18 @@ export function AmbitionTrack({
           <button type="button" className="empire-panel" onClick={onEmpire}>
             Empire
           </button>
-          <button
-            type="button"
-            className={crises ? 'empire-panel crises on' : 'empire-panel crises'}
-            aria-expanded={crises}
-            disabled={onCrises === undefined}
-            onClick={onCrises}
-          >
-            Crisis
-          </button>
+          {FORECASTS.map(([which, name]) => (
+            <button
+              key={which}
+              type="button"
+              className={`empire-panel ${which}${forecast === which ? ' on' : ''}`}
+              aria-expanded={forecast === which}
+              disabled={onForecast === undefined}
+              onClick={() => onForecast?.(which)}
+            >
+              {name}
+            </button>
+          ))}
         </div>
         <MartialLawPanel state={state} />
         <GuildSupremacyPanel state={state} />
