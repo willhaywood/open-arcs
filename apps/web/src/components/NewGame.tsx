@@ -144,6 +144,8 @@ export function NewGame(): JSX.Element {
 
   const byName = new Map(boardsFor(players).map((b) => [b.name, b]))
   const seats = ALL_FACTIONS.slice(0, players)
+  /** The seats a bot plays. One chosen in a larger game stays chosen, and counts again if its seat is back. */
+  const played = seats.filter((f) => bots.includes(f))
   const names = cleanNames(typed, seats)
   const nameOf = (f: FactionId): string => names[f] ?? f
   /** A seat whose name another has: no game starts until one of the two changes. */
@@ -184,7 +186,6 @@ export function NewGame(): JSX.Element {
 
   /** The options this screen has assembled, shared by the local and multiplayer paths. */
   function chosenOptions(): NewGameOptions | null {
-    const played = seats.filter((f) => bots.includes(f))
     const botSeats = {
       // Absent rather than empty, so a game without bots has the options it had before them.
       ...(played.length > 0 ? { bots: played } : {}),
@@ -577,18 +578,18 @@ export function NewGame(): JSX.Element {
             })}
           </div>
           <em className="ng-bot-note">
-            {bots.length === 0
+            {played.length === 0
               ? 'all seats played by hand'
-              : bots.length === players
+              : played.length === players
                 ? 'every seat is a bot — watch it play'
-                : `${players - bots.length} played by hand`}
+                : `${players - played.length} played by hand`}
           </em>
           {/*
             * How strongly the bots play. Only drawn once a bot seat exists — a strength for nobody
             * is noise — and the level names come from the engine's own ladder, so this list cannot
             * drift from what `botForLevel` actually resolves.
             */}
-          {bots.length > 0 ? (
+          {played.length > 0 ? (
             <div className="ng-bot-level">
               <span className="ng-sub-label">Strength</span>
               <div className="ng-bot-row">

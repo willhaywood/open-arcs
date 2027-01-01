@@ -28,7 +28,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { Battle, faceWords, rerollOf } from '../src/components/Battle.js'
 import { DIE, THROW_LIMIT_MS } from '../src/dice-throw.js'
+import type { SeatView } from '../src/multiplayer/seat.js'
 import { gameRegistry } from '../src/registry.js'
+import { store } from '../src/store.js'
 
 const registry = gameRegistry()
 const SEATS: FactionId[] = ['red', 'yellow', 'blue', 'white']
@@ -220,6 +222,35 @@ describe('a hit with no roll behind it', () => {
     const markup = renderToStaticMarkup(createElement(Battle, { state, cont: r.continue }))
     expect(markup).not.toContain('dice-tray')
     expect(markup).toContain('Your force')
+  })
+})
+
+describe("the attacker's side", () => {
+  /** Red choosing its dice, and then which of its own ships to damage, as `view` has them. */
+  const asked = (view: SeatView): string[] => {
+    lessMotion()
+    vi.spyOn(store, 'seatView').mockReturnValue(view)
+    const rolled = roll(field(), 0, 6, 0)
+    expect(rolled.continue.kind === 'ask' && rolled.continue.actions[0]!['phase']).toBe('self')
+    return [show(field()), show(rolled)]
+  }
+
+  it('is yours to the player attacking, and on a screen that plays every seat', () => {
+    for (const view of [{ kind: 'hotseat' }, { kind: 'seat', faction: 'red' }] as const) {
+      const [gather, damage] = asked(view)
+      expect(gather).toContain('Your force')
+      expect(damage).toContain('Your force')
+      expect(damage).toContain('ships from your force')
+    }
+  })
+
+  it('is the attacker\'s to the player attacked and to anyone watching', () => {
+    for (const view of [{ kind: 'seat', faction: 'yellow' }, { kind: 'spectator' }] as const) {
+      const [gather, damage] = asked(view)
+      for (const markup of [gather!, damage!]) expect(markup).not.toMatch(/your force/i)
+      expect(gather).toContain('red force')
+      expect(damage).toContain('ships from red force')
+    }
   })
 })
 

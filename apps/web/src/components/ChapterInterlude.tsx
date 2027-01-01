@@ -296,7 +296,7 @@ export function Holdings({ r, prev }: { r: AmbitionResult; prev: GameState }): J
           ) : r.ambition === 'Blightkin' ? (
             <span>{h.value === 1 ? '1 system' : `${h.value} systems`}</span>
           ) : resources === undefined ? (
-            <span>{h.value} captives</span>
+            <span>{h.value === 1 ? '1 captive' : `${h.value} captives`}</span>
           ) : (
             <Icons h={h} resources={resources} prev={prev} />
           )}
@@ -337,7 +337,7 @@ function WarlordHolding({ h, prev }: { h: Holding; prev: GameState }): JSX.Eleme
   const armed = h.value - trophies
   return (
     <>
-      {trophies === 0 ? null : <span>{trophies} trophies</span>}
+      {trophies === 0 ? null : <span>{trophies === 1 ? '1 trophy' : `${trophies} trophies`}</span>}
       {armed === 0 ? null : <Icons h={{ ...h, value: armed }} resources={['Weapon']} prev={prev} />}
     </>
   )

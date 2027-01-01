@@ -778,13 +778,15 @@ export function AskModal({ state, cont }: { state: GameState; cont: Continue }):
           </div>
         ) : null}
 
-        <div className="da-actions">
-          {escapes.map((a, i) => (
-            <button key={i} className="da-ghost" onClick={() => store.apply(a)}>
-              {String(a['label'] ?? 'Cancel')}
-            </button>
-          ))}
-        </div>
+        {escapes.length > 0 ? (
+          <div className="da-actions">
+            {escapes.map((a, i) => (
+              <button key={i} className="da-ghost" onClick={() => store.apply(a)}>
+                {String(a['label'] ?? 'Cancel')}
+              </button>
+            ))}
+          </div>
+        ) : null}
       </div>
       {reading !== null ? (
         // The choice of a fate for an act reads each card's objective for that act.

@@ -143,6 +143,13 @@ describe('the laws and the edicts on the Empire sheet', () => {
 })
 
 describe("the Doctrine's question", () => {
+  it('has a foot only where there is a way out of it', () => {
+    const foot = (more: readonly Action[]): boolean =>
+      renderToStaticMarkup(createElement(AskModal, { state: lay(), cont: Continue.ask('yellow', [...sides, ...more], 'why') })).includes('da-actions')
+    expect(foot([])).toBe(false)
+    expect(foot([{ type: 'vox/done', faction: 'yellow', label: 'Skip' }])).toBe(true)
+  })
+
   const sides = (['Zeal', 'Wisdom'] as const).map((side) => ({ type: 'campaign/doctrine', faction: 'yellow', side, label: side }))
   const title = (state: GameState): string | undefined =>
     /class="da-title">([^<]*)</.exec(renderToStaticMarkup(createElement(AskModal, { state, cont: Continue.ask('yellow', sides, 'why') })))?.[1]

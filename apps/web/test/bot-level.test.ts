@@ -7,6 +7,8 @@
  * dependencies, and driving it directly is the only way to test its wiring rather than a copy.
  */
 
+import { readFileSync } from 'node:fs'
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { store } from '../src/store.js'
@@ -45,5 +47,16 @@ describe('store.stepBotOnce', () => {
     expect(hard).not.toEqual(normal)
     // And absent means normal, byte for byte — a save with no level plays today's normal.
     expect(openingUnder('normal')).toEqual(normal)
+  })
+})
+
+describe('the New Game screen', () => {
+  it('counts only the bots whose seats are in the game', () => {
+    // Three bots of four, and then two players, had "-1 played by hand". The screen's state is the
+    // component's own, so what is checked is that it never counts the bots chosen.
+    const screen = readFileSync(new URL('../src/components/NewGame.tsx', import.meta.url), 'utf8')
+    expect(screen).toContain('const played = seats.filter((f) => bots.includes(f))')
+    expect(screen).toContain('`${players - played.length} played by hand`')
+    expect(screen).not.toContain('bots.length')
   })
 })

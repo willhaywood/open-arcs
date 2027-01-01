@@ -227,14 +227,14 @@ describe('parsing the scoring prose', () => {
 
 describe('what each player held as an ambition was counted', () => {
   /**
-   * Red with two Trophies and a Weapon, in a campaign, with a declaration of each ambition named.
+   * Red with two Trophies, or as many as given, and a Weapon, in a campaign, with a declaration of each ambition named.
    */
-  const table = (warProfiteering: boolean): GameState => {
+  const table = (warProfiteering: boolean, trophies = 2): GameState => {
     const seats = [...THREE]
     const start = startGame(campaignOptions({ factions: seats, seed: 1, fates: fatesForSeats(seats, {}) }), gameRegistry()).state
     let { figures, resources } = start
     const ships = contentsOf(figures, Location.reserve('blue')).filter((id) => parseFigureId(id).piece === 'Ship')
-    for (const id of ships.slice(0, 2)) figures = move(figures, id, Location.trophies('red'))
+    for (const id of ships.slice(0, trophies)) figures = move(figures, id, Location.trophies('red'))
     const slot = slotsOf(start, 'red').find((s) => contentsOf(resources, s).length === 0)!
     resources = move(resources, supplyOf(resources, 'Weapon')[0]!, slot)
     const declared = (['Warlord', 'Keeper'] as const).map((ambition) => ({ ambition, marker: { high: 5, low: 3 }, round: 1 }))
@@ -252,6 +252,18 @@ describe('what each player held as an ambition was counted', () => {
   it('says Weapons apart from Trophies under War Profiteering, and only then', () => {
     expect(rows(table(true), 'Warlord')).toEqual(['red: 3 | 2 trophies Weapon ×1'])
     expect(rows(table(false), 'Warlord')).toEqual(['red: 2 | 2 trophies'])
+  })
+
+  it('has a word for one Trophy and for one Captive', () => {
+    expect(rows(table(false, 1), 'Warlord')).toEqual(['red: 1 | 1 trophy'])
+    const base = table(false)
+    const fuel = supplyOf(base.resources, 'Fuel').slice(0, 1)
+    const state: GameState = {
+      ...base,
+      resources: moveAll(register(base.resources, Location.captives('red')), fuel, Location.captives('red')),
+      declared: [{ ambition: 'Tyrant', marker: { high: 5, low: 3 }, round: 1 }],
+    }
+    expect(rows(state, 'Tyrant')).toEqual(['red: 1 | 1 captive'])
   })
 
   it("reads an ambition a mode adds, and counts Edenguard in planets, and a vault's resources as Captives", () => {

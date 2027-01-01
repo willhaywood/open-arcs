@@ -89,7 +89,7 @@ import type { FateSheet } from '../fates.js'
 import { FROM, heldBy, heldText } from '../held-pieces.js'
 import type { Pile } from '../held-pieces.js'
 import { store } from '../store.js'
-import { colorOf, figureArt, numberText } from '../theme.js'
+import { colorOf, coveredTip, figureArt, numberText } from '../theme.js'
 import { seatsFrom } from '../turn-order.js'
 import { CardZoom } from './CardZoom.js'
 import { CommonwealthMark } from './CommonwealthMark.js'
@@ -588,9 +588,7 @@ function SlotGroup({
 }): JSX.Element {
   const city = figureArt(faction, 'city')
   const span = group.items.length
-  const title =
-    `Covered by one of your cities — build ${group.needs - built} more to open ` +
-    `${span > 1 ? `these ${span} slots` : 'this slot'}`
+  const title = coveredTip(faction, group.needs - built, span > 1 ? `open these ${span} slots` : 'open this slot')
 
   return (
     <div
@@ -706,7 +704,7 @@ function Shield({
       title={
         active
           ? `+${value} to won ambitions — earned`
-          : `Covered by one of your cities — build ${needs - built} more to earn +${value}`
+          : coveredTip(faction, needs - built, `earn +${value}`)
       }
     >
       {!active && city !== null ? (
