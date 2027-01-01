@@ -259,7 +259,7 @@ describe('the turns of a replay', () => {
 describe('the bar of a replay', () => {
   it('is at the foot of the window with the boards above it, so that what they do cannot move it', () => {
     const styles = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8')
-    const at = styles.indexOf('\n@media (min-width: 641px) and (min-height: 501px) {\n  .replay-bar {')
+    const at = /\n@media \(min-width: 641px\) and \(min-height: 501px\)[^{]*\{\n  \.replay-bar \{/.exec(styles)?.index ?? -1
     expect(at).toBeGreaterThan(-1)
     const wide = styles.slice(at, styles.indexOf('\n}', at))
     // Out of the grid's flow, at the bottom of its last row.

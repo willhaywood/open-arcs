@@ -13,11 +13,16 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 
 import { Hand } from '../src/components/Hand.js'
-import { PHONE_QUERY } from '../src/components/map-touch.js'
+import { OPEN_QUERY, PHONE_QUERY } from '../src/components/map-touch.js'
 import { gameRegistry } from '../src/registry.js'
 
 const read = (path: string): string => readFileSync(new URL(path, import.meta.url), 'utf8')
 const styles = read('../src/styles.css')
+/** Every query of the style sheet, on one line each, with where it is. */
+const queries = [...styles.matchAll(/@media ([^{]+)\{/g)].map((m) => ({
+  at: m.index,
+  is: m[1]!.replace(/\s+/g, ' ').trim(),
+}))
 
 describe('the phone layout', () => {
   it('gives the fan its number of gaps, and each card its place from the middle', () => {
@@ -40,7 +45,7 @@ describe('the phone layout', () => {
     const phones = styles.indexOf('/* --- phones ---')
     expect(styles.slice(0, phones)).toMatch(/\.board-rest \{\s*display: contents;/)
     // Last in the file, or a wider screen's rules would have the last word over it.
-    expect(styles.slice(phones)).toContain(`@media ${PHONE_QUERY}`)
+    expect(queries.filter((q) => q.at > phones).map((q) => q.is)).toContain(PHONE_QUERY)
     expect(styles.slice(phones)).not.toContain('/* --- the notice')
   })
 
@@ -52,15 +57,59 @@ describe('the phone layout', () => {
     }
   })
 
-  it('halves the room under a hint between the hand and the played cards', () => {
-    // A minimum for the hand came out of the played cards, and left none of them under a long hint.
+  it('gives the played cards their whole height, and the hand what is left', () => {
     const phone = styles.slice(styles.indexOf('/* --- phones ---'))
     const [plain, asked] = [...phone.matchAll(/--hand-row: ([^;]+);/g)].map((m) => m[1])
     expect(plain).toBe('minmax(0, 1fr)')
+    // Its tops stay while it is asked for a card, and only then: they came out of the played cards.
     expect(asked).toBe('minmax(56px, 1fr)')
     expect(phone).toMatch(/\.hand-card\.playable\)[^{]*\{\s*--hand-row: minmax\(56px/)
+    // A row of `auto` is as tall as the cards only if their box may ask how tall they are.
+    const free = "\\.board-col\\[data-tab='hand'\\]:has\\(\\.hand\\):not\\(:has\\(\\.at-tray, \\.pr-tray\\)\\)"
+    expect(phone).toMatch(new RegExp(`${free} \\{\\s*--rest-row: minmax\\(0, auto\\);`))
+    expect(phone).toMatch(new RegExp(`${free} \\.board-rest \\{[^}]*container-type: inline-size;`))
+    // With room for both, they halve it, less the map upright and with none of it sideways.
+    expect(phone).toContain('min-height: calc((100dvh - 145px - var(--map-h)) / 2);')
+    expect([...phone.matchAll(/--map-h: ([^;]+);/g)].map((m) => m[1])).toEqual([
+      'min(100vw * 1776 / 2528, var(--map-most))',
+      '0px',
+    ])
+    // Upright and sideways have the row.
+    expect(phone.match(/grid-template-rows:\s*[^;]*var\(--rest-row, minmax\(0, 1fr\)\) var\(--hand-row/g)).toHaveLength(2)
     // And what little is left is drawn, unless a tray has taken the room.
     expect(phone).toMatch(/@container rest \(max-height: 40px\) \{\s*\.board-col:has\(\.at-tray, \.pr-tray\) \.play-rail/)
+  })
+
+  it('leaves room under the map of a short page held upright', () => {
+    const phone = styles.slice(styles.indexOf('/* --- phones ---'))
+    expect(phone).toContain('--map-most: clamp(30dvh, 100dvh - 318px, 50dvh);')
+    expect(phone).toMatch(/\.map-view \{[^}]*max-height: var\(--map-most\);/)
+  })
+
+  it('is sideways on a short page and on a foldable phone held open', () => {
+    const side = queries.filter((q) => /^\s*:root \{\s*--map: /.test(styles.slice(styles.indexOf('{', q.at) + 1)))
+    expect(side.map((q) => q.is)).toEqual([`(min-width: 521px) and (max-height: 500px), ${OPEN_QUERY}`])
+  })
+
+  it('has that phone in each query that is for a phone, and out of each that is not', () => {
+    // For a phone: the layout itself, sideways, and the played cards' flat strip.
+    const open = queries.filter((q) => q.is.split(', ').includes(OPEN_QUERY))
+    expect(open).toHaveLength(3)
+    // Every part of a query that leaves phones out by both their sizes leaves this one out too.
+    const others = queries.flatMap((q) => q.is.split(', ')).filter((q) => /min-width: \d+px\) and \(min-height: 501px/.test(q))
+    expect(others.length).toBeGreaterThan(6)
+    for (const q of others) expect(q).toMatch(/ and \(not \(/)
+    for (const q of others) expect(q.endsWith(` and (not (${OPEN_QUERY}))`)).toBe(true)
+    // It is written out each time, and never by halves.
+    expect(queries.flatMap((q) => q.is.split(OPEN_QUERY)).join().includes('4/3')).toBe(false)
+    // A finger, and not only the size: a window as small with a mouse keeps its layout.
+    expect(OPEN_QUERY).toContain('(hover: none) and (pointer: coarse)')
+  })
+
+  it("puts a fate's objective under its name where the boards are beside the map", () => {
+    const side = styles.slice(styles.indexOf('/* Sideways: the map on the left'))
+    expect(side).toMatch(/\.pb-fband-top \{\s*flex-wrap: wrap;/)
+    expect(side).toMatch(/\.pb-fband-obj \{\s*order: 1;\s*flex-basis: 100%;/)
   })
 
   it('has the sheet that takes the fingers of a watcher outside what is closed to them', () => {
