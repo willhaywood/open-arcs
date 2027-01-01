@@ -22,6 +22,7 @@ import {
   RESOURCES,
   MERCHANT_LEAGUE,
   SHIPS_PER_FACTION,
+  STARPORTS_PER_FACTION,
   captiveTokens,
   citiesInReserve,
   contentsOf,
@@ -204,6 +205,7 @@ interface FactionBoard {
   lore: readonly string[]
   /** Pieces still in the supply — what you have left to build or place. */
   shipsLeft: number
+  starportsLeft: number
   agentsLeft: number
   /**
    * Cards held, for everyone including rivals.
@@ -270,6 +272,7 @@ function read(state: GameState, faction: FactionId): FactionBoard {
   const capacity = slotCapacity(reserve)
   return {
     shipsLeft: inSupply(state, faction, 'Ship'),
+    starportsLeft: inSupply(state, faction, 'Starport'),
     agentsLeft: inSupply(state, faction, 'Agent'),
     faction,
     // The marker sits with whoever leads now; a seize is a *claim* on the next round, so it
@@ -488,7 +491,7 @@ function FullBoard({
         </div>
 
         <div className="pb-lower">
-          <div className="pb-outrage" title="Outraged resources cannot be spent in your Prelude">
+          <div className="pb-outrage" title={`Outraged resources cannot be spent in ${playerName(board.faction)}'s Prelude`}>
             <Outrage board={board} sow={sow} />
           </div>
           <Tallies state={state} board={board} held={held} />
@@ -826,7 +829,7 @@ function portraitOf(board: FactionBoard): { art: string; title: string } | undef
   if (board.leader !== undefined) {
     return {
       art: cardArt(board.leader, 'leader'),
-      title: `${cardName(board.leader, 'leader')} — your leader, click to read`,
+      title: `${cardName(board.leader, 'leader')} — ${playerName(board.faction)}'s leader, click to read`,
     }
   }
   if (board.fate !== undefined) {
@@ -1269,7 +1272,7 @@ function Secured({
         const heldWords =
           held.length === 0
             ? ''
-            : `. On it, frozen and counted toward your ambitions${raidWords}: ${[...new Set(held)].map((r) => `${held.filter((h) => h === r).length} ${r}`).join(', ')}`
+            : `. On it, frozen and counted toward ${playerName(board.faction)}'s ambitions${raidWords}: ${[...new Set(held)].map((r) => `${held.filter((h) => h === r).length} ${r}`).join(', ')}`
         return (
           <button
             key={cardId}
@@ -1364,6 +1367,7 @@ function HandCount({ board, mini = false }: { board: FactionBoard; mini?: boolea
 function Supply({ board, mini = false }: { board: FactionBoard; mini?: boolean }): JSX.Element {
   const pieces = [
     { art: 'ship', n: board.shipsLeft, of: SHIPS_PER_FACTION, label: 'ships' },
+    { art: 'starport', n: board.starportsLeft, of: STARPORTS_PER_FACTION, label: 'starports' },
     { art: 'agent', n: board.agentsLeft, of: AGENTS_PER_FACTION, label: 'agents' },
   ]
   return (

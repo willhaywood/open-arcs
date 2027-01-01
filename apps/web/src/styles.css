@@ -62,6 +62,8 @@
   --text: #e6e8ee;
   --muted: #9aa2b1;
   --accent: #6ea8ff;
+  /* How high the top bar is, which it says itself once it is drawn (`bar-height.ts`). */
+  --bar: 49px;
   color-scheme: dark;
 }
 
@@ -2534,6 +2536,11 @@ button.turn-meta:is(:hover, [aria-expanded='true']) {
   letter-spacing: 0.13em;
 }
 
+/* With four boards in the row the name goes without its ship: the supply beside it starts with one. */
+.player-boards.p4 .pb-name-mark {
+  display: none;
+}
+
 /* --- what is left in the supply --- */
 .pb-supply {
   display: flex;
@@ -2593,6 +2600,9 @@ button.turn-meta:is(:hover, [aria-expanded='true']) {
 .pb-sup-art.ship {
   width: 22px;
 }
+.pb-sup-art.starport {
+  width: 15px;
+}
 .pb-sup-art.agent {
   width: 9px;
 }
@@ -2611,11 +2621,17 @@ button.turn-meta:is(:hover, [aria-expanded='true']) {
   filter: grayscale(1);
 }
 .pb-supply.mini {
-  gap: 7px;
+  gap: 5px;
   margin-left: 4px;
+}
+.pb-supply.mini .pb-sup {
+  gap: 3px;
 }
 .pb-supply.mini .pb-sup-art.ship {
   width: 17px;
+}
+.pb-supply.mini .pb-sup-art.starport {
+  width: 12px;
 }
 .pb-supply.mini .pb-sup-art.agent {
   width: 7px;
@@ -4411,7 +4427,8 @@ button.pb-mini-tally:is(:hover, :focus-visible, [aria-expanded='true']) b {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 24px;
+  /* Clear of the top bar, which is over it. */
+  padding: calc(var(--bar) + 8px) 24px 24px;
 }
 /*
  * The battle window. Squarer than a web dialog and lit from the top edge, so it reads as a
@@ -4423,7 +4440,7 @@ button.pb-mini-tally:is(:hover, :focus-visible, [aria-expanded='true']) b {
   --da-side: 22px;
   position: relative;
   width: min(720px, 100%);
-  max-height: 90vh;
+  max-height: min(90vh, 100%);
   overflow-y: auto;
   background: linear-gradient(rgba(17, 14, 16, 0.98), rgba(9, 10, 15, 0.99));
   border: 1px solid rgba(224, 96, 78, 0.45);
@@ -4948,7 +4965,7 @@ button.pb-mini-tally:is(:hover, :focus-visible, [aria-expanded='true']) b {
   inset: 0;
   z-index: 300;
   overflow-y: auto;
-  padding: 60px 32px 28px;
+  padding: calc(var(--bar) + 11px) 32px 28px;
   background:
     linear-gradient(rgba(8, 10, 15, 0.9), rgba(8, 10, 15, 0.96)),
     url('/game-assets/arcs-bg.webp') center / cover fixed;
@@ -5460,10 +5477,16 @@ button.pb-mini-tally:is(:hover, :focus-visible, [aria-expanded='true']) b {
 @container boards (max-width: 1330px) {
   .player-boards.p4:has(.pb-standing) .pb-head {
     flex-wrap: wrap;
-    gap: 3px 6px;
+    gap: 3px 4px;
   }
   .player-boards.p4:has(.pb-standing) :is(.pb-supply, .pb-hand) {
     margin-left: 4px;
+  }
+  .player-boards.p4:has(.pb-standing) .pb-supply {
+    gap: 5px;
+  }
+  .player-boards.p4:has(.pb-standing) .pb-sup {
+    gap: 3px;
   }
 }
 @container boards (max-width: 1180px) {
@@ -9225,10 +9248,10 @@ button.pb-mini-tally:is(:hover, :focus-visible, [aria-expanded='true']) b {
 .court-modal:has(> .fate-window) {
   /* Over the end of an act (350), which opens it, and still under the top bar. */
   z-index: 360;
-  padding: 56px 24px 12px;
+  padding: calc(var(--bar) + 7px) 24px 12px;
 }
 .fate-window {
-  --bars: 226px;
+  --bars: calc(var(--bar) + 177px);
   /* A shorter card is a narrower one, and what it leaves goes to the lists, which then fit beside it. */
   --lists: min(390px + max(0px, 900px - 100dvh), 42vw);
   --card: min(100dvh - var(--bars), 900px, (100vw - var(--lists) - 104px) / 0.716);
@@ -9237,7 +9260,7 @@ button.pb-mini-tally:is(:hover, :focus-visible, [aria-expanded='true']) b {
   padding: 14px 18px 16px;
 }
 .fate-window.one-act {
-  --bars: 150px;
+  --bars: calc(var(--bar) + 101px);
 }
 .fate-head {
   display: flex;

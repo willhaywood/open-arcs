@@ -268,7 +268,7 @@ describe('the player boards', () => {
     expect(board).toContain(`>0/${MAGNATE_OBJECTIVE[SEATS.length]!}<`)
     expect(board).toMatch(/fate\/fate03\.webp/)
     expect(board).toContain('>Merchant League<')
-    expect(board).toContain('On it, frozen and counted toward your ambitions: 2 Relic, 1 Fuel')
+    expect(board).toContain('On it, frozen and counted toward white&#x27;s ambitions: 2 Relic, 1 Fuel')
     expect(board.split('class="pb-guild-held"').length - 1).toBe(3)
     // Nobody else's board carries them.
     for (const f of ['red', 'yellow', 'blue'] as const) expect(boardOf(markup, f)).not.toContain('pb-guild-held')
@@ -308,7 +308,7 @@ describe('the player boards', () => {
     const board = boardOf(markup, 'red')
     expect(board).toMatch(/^ class="pboard mini has-portrait"/)
     expect(board).toContain('leader/leader01.webp')
-    expect(board).toContain('Elder — your leader, click to read')
+    expect(board).toContain('Elder — red&#x27;s leader, click to read')
     expect(boardOf(markup, 'yellow')).not.toContain('portrait')
   })
 

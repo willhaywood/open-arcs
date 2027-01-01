@@ -2,6 +2,7 @@ import { Continue, isWaiting } from '@arcs/engine'
 import type { FactionId, RuleResult } from '@arcs/engine'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
+import { measureBar } from './bar-height.js'
 import { AskModal } from './components/AskModal.js'
 import { AskStrip } from './components/AskStrip.js'
 import { AmbitionTrack } from './components/AmbitionTrack.js'
@@ -233,7 +234,7 @@ export function App(): JSX.Element {
 
   return (
     <div className="app">
-      <header className="topbar">
+      <header className="topbar" ref={measureBar}>
         <div className="topbar-left">
           <span className="brand">Arcs</span>
           <span className="board-name">{setupLabel(state.board.name)}</span>
