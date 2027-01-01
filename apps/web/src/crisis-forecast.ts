@@ -67,6 +67,8 @@ export interface Effect {
 }
 
 export interface CrisisRow {
+  /** Blight on the map, a card that a player holds, or a Vox card in the Court. */
+  readonly kind: 'blight' | 'fate' | 'court'
   /** The system of a Blight Crisis, or the card. */
   readonly id: string
   readonly name: string
@@ -467,11 +469,12 @@ export function crisisForecast(state: GameState): CrisisForecast {
     if (step.kind === 'blight') {
       const may = first.prevents.get(step.system)
       const effects = Object.fromEntries(effectsOf(ways) ?? [])
-      return { id: step.system, name: step.system, hits: step.hits, effects, chooses, prevents: may === undefined ? [] : [may] }
+      const prevents = may === undefined ? [] : [may]
+      return { kind: 'blight', id: step.system, name: step.system, hits: step.hits, effects, chooses, prevents }
     }
     const name = courtCard(step.card).name
     const effects = HIDDEN.includes(rulesOf(step.card)) ? undefined : effectsOf(ways)
-    const row = { id: step.card, name, chooses, prevents: [] }
+    const row = { kind: step.kind, id: step.card, name, chooses, prevents: [] }
     if (effects !== undefined) return { ...row, effects: Object.fromEntries(effects) }
     return { ...row, effects: {}, rule: CRISIS_RULE[step.card] ?? CRISIS_RULE[rulesOf(step.card)] ?? '' }
   })

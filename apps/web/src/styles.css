@@ -8755,9 +8755,15 @@ button.pb-mini-tally:is(:hover, :focus-visible, [aria-expanded='true']) b {
 .crisis-table thead tr:first-child th {
   height: 34px;
 }
+.crisis-table thead small {
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 10px;
+  white-space: nowrap;
+}
 /* Clear of Close, which is over it. */
 .crisis-table thead tr:first-child th:last-child {
-  padding-right: 92px;
+  padding-right: 84px;
 }
 .cr-side {
   display: inline-block;
@@ -8814,6 +8820,18 @@ button.pb-mini-tally:is(:hover, :focus-visible, [aria-expanded='true']) b {
 .cr-tag.dice {
   border-color: #8a6bd6;
   color: #c9b8f5;
+}
+/* Blight, Fate cards, Court cards: over the rows of each. */
+.crisis-table .cr-kind > th {
+  height: 24px;
+  padding: 8px 0 1px 8px;
+  border-bottom-color: rgba(217, 96, 79, 0.45);
+  color: #f0a296;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
 }
 .crisis-table .cr-quiet > * {
   color: var(--muted);
@@ -11869,6 +11887,14 @@ button.portal-secret:hover {
   }
   .crisis-table .cr-total {
     border-color: var(--gold-dim);
+  }
+  .crisis-table .cr-kind {
+    padding: 0;
+    border: 0;
+  }
+  .crisis-table .cr-kind > th {
+    height: auto;
+    padding: 12px 0 4px;
   }
   .cr-total > * {
     background: none;

@@ -274,10 +274,10 @@ function cells(html: string, name: string): string[] {
 }
 
 describe('the table', () => {
-  it('is titled in a word, with a column to each side by name', () => {
+  it('is titled in a few words, with a column to each side by name', () => {
     showNames({ factions: three.factions, names: { red: 'Ada' } })
     const head = text(table(three).split('</tr>')[0]!)
-    expect(head).toBe('Close Crises Empire Ada yellow blue')
+    expect(head).toBe('Close Crisis (if resolved) Empire Ada yellow blue')
   })
 
   it('has the total, and then a row to a Crisis with each side in its column', () => {
@@ -287,6 +287,26 @@ describe('the table', () => {
     expect(cells(html, '3-Crescent 3 hits')).toEqual(['1 lost', '1 damaged', '1 lost', ''])
     expect(cells(html, 'Librarians')).toEqual(['', 'loses Librarians chooses', '', ''])
     expect(html.indexOf('>Total<')).toBeLessThan(html.indexOf('>2-Crescent<'))
+  })
+
+  it('puts each under what it is from: Blight, the Fate cards players hold, or the Court', () => {
+    const names = (html: string): string[] => html.split('<tr').map((r) => text(`<${r.slice(r.indexOf('<th') + 1).split('</th>')[0]}`))
+    expect(names(table(three)).slice(2)).toEqual([
+      'Total',
+      'Blight',
+      '2-Crescent 3 hits',
+      '2-Hex 1 hit',
+      '3-Crescent 3 hits',
+      'Fate cards',
+      'Golem Hearth',
+      'Librarians',
+      'Merchant League',
+      'Court cards',
+      'Blight Looms',
+    ])
+    // The one card in the Court here does nothing, so there is nothing to put under it.
+    expect(table(four)).toContain('>Fate cards<')
+    expect(table(four)).not.toContain('>Court cards<')
   })
 
   it("says a count in words for who cannot see the piece's art", () => {

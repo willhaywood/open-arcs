@@ -1,8 +1,8 @@
 /**
  * What the Crises would do as the board stands: a column to each side and a row to each Crisis, in
- * the order they resolve (docs/10 section 2cc). It opens from the button under the Empire's, where
- * an event's own stops do (`EventStop`), and the map beside it stays in play: a move made with it
- * open changes it.
+ * the order they resolve, under what each is from (docs/10 section 2cc). It opens from the button
+ * beside the Empire's, where an event's own stops do (`EventStop`), and the map beside it stays in
+ * play: a move made with it open changes it.
  *
  * It is everyone's, and only read: the numbers are the engine's (`crisis-forecast.ts`).
  */
@@ -92,6 +92,13 @@ function Row({ row, sides }: { row: CrisisRow; sides: readonly ColorId[] }): JSX
   )
 }
 
+/** Where a Crisis is from, in the order they resolve. Fate cards are the ones players hold. */
+const KINDS = [
+  ['blight', 'Blight'],
+  ['fate', 'Fate cards'],
+  ['court', 'Court cards'],
+] as const
+
 const happens = (row: CrisisRow): boolean =>
   row.rule !== undefined || row.chooses.length > 0 || Object.keys(row.effects).length > 0
 
@@ -100,7 +107,7 @@ export function CrisisTable({ state, onClose }: { state: GameState; onClose: () 
   const sides = sidesOf(state)
   const quiet = rows.filter((row) => !happens(row))
   return (
-    <section className="crisis-band" aria-label="Crises">
+    <section className="crisis-band" aria-label="Crisis (if resolved)">
       <div className="da-modal crisis-table">
         <button type="button" className="da-ghost" onClick={onClose}>
           Close
@@ -109,7 +116,9 @@ export function CrisisTable({ state, onClose }: { state: GameState; onClose: () 
           <table>
             <thead>
               <tr>
-                <th scope="col">Crises</th>
+                <th scope="col">
+                  Crisis <small>(if resolved)</small>
+                </th>
                 {sides.map((side) => (
                   <th key={side} scope="col">
                     <span className="cr-side" style={{ background: colorOf(side), color: textOn(side) }}>
@@ -127,19 +136,31 @@ export function CrisisTable({ state, onClose }: { state: GameState; onClose: () 
                 ))}
               </tr>
             </thead>
-            <tbody>
-              {rows.filter(happens).map((row) => (
-                <Row key={row.id} row={row} sides={sides} />
-              ))}
-              {quiet.length > 0 || rows.length === 0 ? (
+            {KINDS.map(([kind, title]) => {
+              const busy = rows.filter((row) => row.kind === kind && happens(row))
+              return busy.length === 0 ? null : (
+                <tbody key={kind}>
+                  <tr className="cr-kind">
+                    <th scope="rowgroup" colSpan={sides.length + 1}>
+                      {title}
+                    </th>
+                  </tr>
+                  {busy.map((row) => (
+                    <Row key={row.id} row={row} sides={sides} />
+                  ))}
+                </tbody>
+              )
+            })}
+            {quiet.length > 0 || rows.length === 0 ? (
+              <tbody>
                 <tr className="cr-quiet">
                   <th scope="row">Nothing</th>
                   <td className="cr-wide" colSpan={sides.length}>
                     {quiet.map((row) => row.name).join(', ')}
                   </td>
                 </tr>
-              ) : null}
-            </tbody>
+              </tbody>
+            ) : null}
           </table>
         </div>
       </div>
