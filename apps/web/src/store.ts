@@ -11,6 +11,7 @@
 import {
   UpdateRules,
   applyExternal,
+  asksOf,
   botToAct,
   canUpdateRules,
   decodeAction,
@@ -903,6 +904,11 @@ class GameStore {
         this.detectInterlude(prev, true)
         this.markNext()
       },
+      again: (action) => {
+        const offers = this.result === null ? [] : asksOf(this.result.continue).flatMap((ask) => ask.actions)
+        const offer = offers.find((a) => actionKey(a) === actionKey(action))
+        return offer === undefined ? Promise.resolve() : this.apply(offer)
+      },
       renamed: (names) => {
         if (this.options === null) return
         this.play(withNames(this.options, names))
@@ -1067,7 +1073,7 @@ class GameStore {
      * response is a conflict — which `Session.publish` resolves by replaying the authoritative
      * journal, so there is nothing here to await or unwind.
      */
-    const sent = this.session?.publish(action, expectedLength) ?? Promise.resolve()
+    const sent = this.session?.publish(action, expectedLength, asksOf(prev.continue).length > 1) ?? Promise.resolve()
     this.persist()
     // A human's own action can end the chapter too; the interlude then holds the bots.
     if (!this.detectInterlude(prev)) this.scheduleBot()

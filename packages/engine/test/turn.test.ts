@@ -267,7 +267,6 @@ function playToEnd(options: Parameters<typeof startGame>[0], policy: Policy, lim
   for (let i = 0; i < limit; i++) {
     const c = step.continue
     if (c.kind === 'gameOver') return step
-    if (c.kind === 'multiAsk') throw new Error('multiAsk not expected in phase 1')
     if (!isWaiting(c)) throw new Error(`unexpected ${c.kind}`)
     if (c.kind !== 'ask') throw new Error('expected ask')
     step = advance(step.state, policy(c), registry)

@@ -167,7 +167,7 @@ describe('a joined game', () => {
     const mover = ask().faction
     const other = SEATS.find((s) => s !== mover)!
     await join(other)
-    const say = (ping?: string): void => socket!.onmessage({ data: JSON.stringify({ from: 0, entries: [], takeBacks: 0, ping }) })
+    const say = (ping?: string | readonly string[]): void => socket!.onmessage({ data: JSON.stringify({ from: 0, entries: [], takeBacks: 0, ping }) })
     say(mover)
     store.here()
     expect(seen()).toBe(0)
@@ -179,6 +179,14 @@ describe('a joined game', () => {
     say()
     store.here()
     expect(seen()).toBe(1)
+    // A list, where several are about to be told.
+    const third = SEATS.find((s) => s !== mover && s !== other)!
+    say([mover, third])
+    store.here()
+    expect(seen()).toBe(1)
+    say([mover, other])
+    store.here()
+    expect(seen()).toBe(2)
   })
 })
 

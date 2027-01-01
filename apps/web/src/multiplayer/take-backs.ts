@@ -17,15 +17,16 @@
  * history: each stretch of actions, then a step back, then the next.
  */
 
-import { applyExternal, decodeAction, encodeAction, startGame, takeBackLock } from '@arcs/engine'
+import { applyExternal, asksOf, decodeAction, encodeAction, startGame, takeBackLock } from '@arcs/engine'
 import type { Continue, FactionId, NewGameOptions, RuleRegistry, RuleResult } from '@arcs/engine'
 
+import { isPrivateAsk } from '../surfaces.js'
 import type { TakeBack } from './client.js'
 
 export interface TakenBack {
   /** Who took it back. The server lets a seat take back only its own action, so its actor. */
   readonly faction: string | undefined
-  /** What was taken back, as the option it was chosen from was worded. */
+  /** What was taken back, as the option it was chosen from was worded, if it was no secret. */
   readonly label: string
   /** The log lines it wrote, which the game no longer has. */
   readonly lines: readonly string[]
@@ -100,10 +101,13 @@ export function takeBackHistory(
   return out
 }
 
-/** The words of the option `entry` was chosen from, or its type when it was not one offered. */
+/**
+ * The words of the option `entry` was chosen from, or its type when it was not one offered. A choice
+ * only its maker may know stays one, such as a fate while others still choose theirs.
+ */
 function labelOf(cont: Continue, entry: string): string {
-  const asks = cont.kind === 'ask' ? [cont] : cont.kind === 'multiAsk' ? cont.asks : []
-  for (const ask of asks) {
+  if (isPrivateAsk([decodeAction(entry)])) return 'a secret choice'
+  for (const ask of asksOf(cont)) {
     for (const option of ask.actions) {
       if (typeof option['label'] === 'string' && encodeAction(option) === entry) return option['label']
     }

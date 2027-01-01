@@ -1,4 +1,4 @@
-import { Continue, isWaiting } from '@arcs/engine'
+import { Continue, asksOf, isWaiting } from '@arcs/engine'
 import type { FactionId, RuleResult } from '@arcs/engine'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
@@ -12,6 +12,7 @@ import type { Forecast } from './components/AmbitionTrack.js'
 import { Attribution } from './components/Attribution.js'
 import { Battle } from './components/Battle.js'
 import { ChapterInterlude } from './components/ChapterInterlude.js'
+import { Choosing } from './components/Choosing.js'
 import { EventStop } from './components/EventStop.js'
 import { GameOverScreen } from './components/GameOverScreen.js'
 import { Board } from './components/Board.js'
@@ -49,7 +50,8 @@ import { Watching } from './components/Watching.js'
 import { YourGames } from './components/YourGames.js'
 import { fromHomeScreen } from './home-screen.js'
 import { multiplayerEnabled } from './multiplayer/config.js'
-import { canAct, viewFor } from './multiplayer/seat.js'
+import { canAct, viewFor, waitedOn } from './multiplayer/seat.js'
+import type { SeatView } from './multiplayer/seat.js'
 import { namedAsk, playerName } from './names.js'
 import { setupLabel } from './setups.js'
 import { pastScreens } from './past-screens.js'
@@ -58,9 +60,11 @@ import { dialogFor, owns } from './surfaces.js'
 import { colorOf } from './theme.js'
 import { store, useGame, useInterlude, useMissed, useNames, useReplay } from './store.js'
 
-/** Whose move it is in a position. */
-const turnIn = ({ state, continue: cont }: RuleResult): FactionId | undefined =>
-  cont.kind === 'ask' ? cont.faction : isWaiting(cont) ? undefined : state.current
+/** Whose move it is in a position: more than one player's where they answer at once. */
+const turnIn = ({ state, continue: cont }: RuleResult, view: SeatView): readonly FactionId[] => {
+  if (isWaiting(cont)) return waitedOn(cont, view)
+  return state.current === undefined ? [] : [state.current]
+}
 
 export function App(): JSX.Element {
   const game = useGame()
@@ -82,9 +86,16 @@ export function App(): JSX.Element {
    * while none of the three changes, because surfaces hold what the player has picked for as long
    * as the ask is the same one.
    */
+  const drawn = useRef<{ readonly cont: Continue; readonly among: boolean } | null>(null)
   const cont = useMemo(() => {
     if (beat !== undefined) return Continue.ask(beat.faction, [])
-    return game === null ? null : namedAsk(viewFor(game.continue, seatView, store.botSeats()))
+    if (game === null) return null
+    const next = namedAsk(viewFor(game.continue, seatView, store.botSeats()))
+    // One of several asked at once: another's answer changes the game and not this player's ask.
+    const last = drawn.current
+    const same = last !== null && last.among && JSON.stringify(last.cont) === JSON.stringify(next)
+    drawn.current = { cont: same ? last.cont : next, among: asksOf(game.continue).length > 1 }
+    return drawn.current.cont
   }, [game, beat, seatView.kind, seat, names])
   const fileInput = useRef<HTMLInputElement>(null)
   /*
@@ -218,12 +229,14 @@ export function App(): JSX.Element {
   const { state, continue: engineCont } = result
   const past = pastScreens(game)
   /*
-   * `current` is read from the engine's own answer, before the seat filter — it drives the board
+   * `waiting` is read from the engine's own answer, before the seat filter — it drives the board
    * highlight and the "waiting for" badge, both of which have to keep naming whoever is genuinely
    * acting. Whose turn it is has never been secret; only their cards are. The badge stays with the
    * game in a replay, as it says whether the table is waiting on this player.
    */
-  const current = turnIn(result)
+  const waiting = turnIn(result, seatView)
+  // Whose board is the full one: this player's own, if they are among those asked.
+  const current = seat !== undefined && waiting.includes(seat) ? seat : waiting[0]
   // The Crises and the Edicts are told of in the game as it stands, not in one being replayed.
   const forecasts = replay === null && canForecast(state)
   const told = forecasts ? forecastOpen : null
@@ -264,13 +277,14 @@ export function App(): JSX.Element {
             setOpen={setPastOpen}
             onPick={(screen) => store.openPast(screen)}
           />
-          <SeatBadge view={seatView} current={turnIn(game)} onRename={(name) => store.rename(name)} />
+          <SeatBadge view={seatView} waiting={turnIn(game, seatView)} onRename={(name) => store.rename(name)} />
           <NotifyButton seat={store.notifySeat()} />
           <PortalSecret state={state} view={seatView} />
           <HavenSecret state={state} view={seatView} />
           <RumorLook state={state} view={seatView} bots={store.botSeats()} />
         </div>
-        {current !== undefined ? (
+        {waiting.length > 1 ? <Choosing players={waiting} /> : null}
+        {waiting.length === 1 && current !== undefined ? (
           <span className="turn-badge">
             <span className="turn-badge-label">Turn</span>
             <span className="turn-badge-who" style={{ color: colorOf(current) }}>

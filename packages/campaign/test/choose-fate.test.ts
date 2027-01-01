@@ -9,7 +9,7 @@
  * the development option, which deals the whole set, until every "B" fate is built.
  */
 
-import { Location, advance, applyExternal, contentsOf, move, parseFigureId, startGame } from '@arcs/engine'
+import { Location, advance, applyExternal, asksOf, contentsOf, move, parseFigureId, startGame, takeBackLock } from '@arcs/engine'
 import type { Action, FactionId, FigureId, GameState, RuleResult } from '@arcs/engine'
 import { describe, expect, it } from 'vitest'
 
@@ -139,6 +139,29 @@ describe('the choice', () => {
       r = applyExternal(r, r.continue.actions[0]!, registry)
     }
     expect(order).toEqual(['blue', 'white', 'red', 'yellow'])
+  })
+
+  it('asks them all at once, and takes their answers in any order', () => {
+    const start = endAct(afterSetup(), MIXED, 'blue')
+    expect(asksOf(start.continue).map((ask) => ask.faction)).toEqual(['blue', 'white', 'red', 'yellow'])
+    const end = (order: readonly FactionId[]): RuleResult =>
+      order.reduce((r, f) => applyExternal(r, asksOf(r.continue).find((ask) => ask.faction === f)!.actions[1]!, registry), start)
+    const revealed = ({ state }: RuleResult): readonly string[] => state.log.slice(start.state.log.length + 4)
+    const inTurn = end(['blue', 'white', 'red', 'yellow'])
+    const mixed = end(['yellow', 'blue', 'red', 'white'])
+    expect(campaignState(mixed.state)).toEqual(campaignState(inTurn.state))
+    expect(revealed(mixed)).toEqual(revealed(inTurn))
+    expect(mixed.continue).toEqual(inTurn.continue)
+  })
+
+  it('lets a choice be taken back until the last one shows them all', () => {
+    let r = endAct(afterSetup(), MIXED)
+    const locks = ['white', 'red', 'yellow', 'blue'].map((faction) => {
+      const before = r
+      r = applyExternal(r, asksOf(r.continue).find((ask) => ask.faction === faction)!.actions[0]!, registry)
+      return takeBackLock(before.state, r.state, faction as FactionId)
+    })
+    expect(locks).toEqual([undefined, undefined, undefined, 'the Fate cards were revealed'])
   })
 
   it("offers a player who completed their own fate to keep, and one who failed two to take", () => {

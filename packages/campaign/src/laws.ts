@@ -59,6 +59,7 @@ import {
 } from './chosen.js'
 import { judgesMoves } from './chosen-move.js'
 import { campaignCourtSlots, scrapAgainstHegemony } from './court.js'
+import { fatesRevealed } from './choose-fate.js'
 import { doctrineSides, idealForbids, placeIdeal } from './doctrine.js'
 import { frozenOf, trustHolding } from './edicts.js'
 import {
@@ -213,9 +214,11 @@ export const CAMPAIGN_HOOKS: RuleHooks = {
    * secret, and stays open. Guild Overseers, secured, shows its securer the Court deck's Guild
    * cards (`liaisons.ts`), so the secure that took it is not taken back either. Nor is a guess at a
    * Conspiracy, once it is answered (`conspirator.ts`), or Mind Managers' look at a Rival's hand
-   * (`happy-hosts.ts`), or an agent on a Rumor, whose player may look at it (`rumors.ts`).
+   * (`happy-hosts.ts`), or an agent on a Rumor, whose player may look at it (`rumors.ts`), or the
+   * last choice of a fate, which shows everyone's (`choose-fate.ts`).
    */
   takeBackLock(before, after, actor) {
+    if (fatesRevealed(before, after)) return 'the Fate cards were revealed'
     const conspiracies = conspiracyLock(before, after)
     if (conspiracies !== undefined) return conspiracies
     const looked = manipulateLock(before, after) ?? rumorLock(before, after)

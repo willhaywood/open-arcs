@@ -35,28 +35,29 @@ import { colorOf } from '../theme.js'
 
 interface Props {
   view: SeatView
-  /** Whoever the engine is actually waiting on, seat filter or not. */
-  current: FactionId | undefined
+  /** Everyone the engine is actually waiting on, seat filter or not. */
+  waiting: readonly FactionId[]
   /** Set this seat's name (`store.rename`). */
   onRename: (name: string) => Promise<RenameOutcome>
 }
 
-export function SeatBadge({ view, current, onRename }: Props): JSX.Element | null {
+export function SeatBadge({ view, waiting, onRename }: Props): JSX.Element | null {
   const [naming, setNaming] = useState(false)
   // Hotseat has no "you" — every seat is yours, and a badge saying so would be noise.
   if (view.kind === 'hotseat') return null
+  const names = waiting.map(playerName).join(', ')
 
   if (view.kind === 'spectator') {
     return (
       <span className="seat-badge seat-watching">
         <span className="seat-label">Watching</span>
-        {current === undefined ? null : <span className="seat-wait">{playerName(current)} to play</span>}
+        {names === '' ? null : <span className="seat-wait">{names} to play</span>}
       </span>
     )
   }
 
   const seat = view.faction
-  const yourTurn = current === seat
+  const yourTurn = waiting.includes(seat)
   const tint = colorOf(seat)
   const isNamed = shownNames()[seat] !== undefined
 
@@ -84,8 +85,8 @@ export function SeatBadge({ view, current, onRename }: Props): JSX.Element | nul
         */}
       {yourTurn ? (
         <span className="seat-turn">your turn</span>
-      ) : current === undefined ? null : (
-        <span className="seat-wait">waiting for {playerName(current)}</span>
+      ) : names === '' ? null : (
+        <span className="seat-wait">waiting for {names}</span>
       )}
     </span>
   )

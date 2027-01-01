@@ -572,7 +572,7 @@ describe(label, () => {
       readonly push: FakePush
       readonly send: (path: string, body: unknown) => Promise<Response>
       /** `seat` acts, saying the game now asks `next`. */
-      readonly act: (seat: string, next?: string) => Promise<void>
+      readonly act: (seat: string, next?: string | readonly string[]) => Promise<void>
       readonly undo: (seat: string) => Promise<void>
       readonly notify: (seat: string, device: string, on?: boolean) => Promise<Response>
       readonly token: (seat: string) => string
@@ -680,6 +680,49 @@ describe(label, () => {
       expect(push.told()).toEqual([])
     })
 
+    it('tells every seat asked at once, each of them once as the others answer', async () => {
+      const { push, act } = await table()
+      await act('red', ['yellow', 'blue'])
+      await wait(PING_DELAY / 2)
+      // Red is asked as well, and answers. The two are still waited on, from when they were asked.
+      await act('red', ['yellow', 'blue'])
+      await wait(PING_DELAY / 2)
+      expect(push.told().sort()).toEqual(['blue-phone', 'yellow-phone'])
+      await act('yellow', 'blue')
+      await wait()
+      expect(push.told()).toEqual([])
+      // Blue's answer ends it, so the next question is news to both.
+      await act('blue', ['yellow', 'red'])
+      await wait()
+      expect(push.told()).toEqual(['yellow-phone'])
+    })
+
+    it('tells a seat asked later than the others when its own delay is up', async () => {
+      const { push, act } = await table()
+      await act('red', 'blue')
+      await wait(PING_DELAY / 2)
+      await act('red', ['blue', 'yellow'])
+      await wait(PING_DELAY / 2)
+      expect(push.told()).toEqual(['blue-phone'])
+      await wait(PING_DELAY / 2)
+      expect(push.told()).toEqual(['yellow-phone'])
+    })
+
+    it('leaves out of several the one that answered, and the one that is looking', async () => {
+      const { push, act, send, token } = await table()
+      await act('red', ['yellow', 'blue'])
+      await act('yellow', ['red', 'blue'])
+      await wait()
+      expect(push.told()).toEqual(['blue-phone'])
+
+      await act('blue', ['yellow', 'red'])
+      await send('/seen', { seatToken: token('yellow') })
+      // Nor is it told as another of them answers.
+      await act('red', 'yellow')
+      await wait()
+      expect(push.told()).toEqual([])
+    })
+
     it('tells nobody when the seat says it is looking, and only that seat can say so', async () => {
       const { push, act, send, token } = await table()
       await act('red', 'blue')
@@ -755,7 +798,9 @@ describe(label, () => {
         expect((await send('/notify', body)).status, JSON.stringify(body)).toBe(400)
       }
       expect((await send('/seen', {})).status).toBe(400)
-      expect((await send('/actions', { seatToken, expectedLength: 0, action: 'x', next: 7 })).status).toBe(400)
+      for (const next of [7, ['blue', 7], { blue: true }]) {
+        expect((await send('/actions', { seatToken, expectedLength: 0, action: 'x', next })).status).toBe(400)
+      }
       expect((await send('/notify', { seatToken: 'nope', device, on: true })).status).toBe(403)
       expect((await send('/seen', { seatToken: 'nope' })).status).toBe(403)
       const store = makeStore(new FakePush())

@@ -60,15 +60,16 @@ import type { DurableObjectState, Env, SqlStorage, WebSocketLike } from './types
  * a push without `from`, and are kept honest by `append` refusing them instead. A rename sends
  * every name and nothing else, so those pages ignore it too.
  *
- * `ping` is the seat whose devices will be told unless it says it has `seen` the game. It is there
- * only when that will happen, so a page that is looking spends a request only when it saves one.
+ * `ping` is the seat whose devices will be told unless it says it has `seen` the game, or a list of
+ * such seats. It is there only when that will happen, so a page that is looking spends a request only
+ * when it saves one.
  */
 type Push =
   | {
       readonly from: number
       readonly entries: readonly string[]
       readonly takeBacks: number
-      readonly ping?: string
+      readonly ping?: string | readonly string[]
     }
   | { readonly length: number; readonly takeBacks: number }
   | { readonly names: Names }
@@ -120,7 +121,7 @@ export class GameObject {
         site TEXT NOT NULL,
         game_id TEXT NOT NULL
       )`)
-      // The seat about to be told, if any, and when: at most one row.
+      // The seats being waited on that have devices, and when each is to be told: 0 once it knows.
       this.sql.exec(`CREATE TABLE IF NOT EXISTS ping (
         faction TEXT NOT NULL,
         due INTEGER NOT NULL
@@ -164,31 +165,47 @@ export class GameObject {
   }
 
   /**
-   * Play has moved. Whoever was about to be told no longer is, and `faction` will be if it has a
-   * device to tell. Answers with `faction` if so.
-   *
-   * The alarm of a ping that came to nothing is left to go off: it finds no ping and does nothing.
+   * Play has moved, and the game waits on `asked`. Any other seat is told nothing now, and one that
+   * was already asked goes on as it was. The rest will be told, if they have devices. Answers with
+   * every seat that is about to be.
    */
-  private async nowAsking(faction: string | undefined): Promise<string | undefined> {
-    this.sql.exec('DELETE FROM ping')
-    if (faction === undefined || this.devices(faction).length === 0) return undefined
-    const due = Date.now() + PING_DELAY
-    this.sql.exec('INSERT INTO ping (faction, due) VALUES (?, ?)', faction, due)
-    await this.state.storage.setAlarm(due)
-    return faction
+  private async nowAsking(asked: readonly string[]): Promise<readonly string[]> {
+    const had = this.pings()
+    for (const { faction } of had) {
+      if (!asked.includes(faction)) this.sql.exec('DELETE FROM ping WHERE faction = ?', faction)
+    }
+    for (const faction of asked) {
+      if (had.some((ping) => ping.faction === faction) || this.devices(faction).length === 0) continue
+      this.sql.exec('INSERT INTO ping (faction, due) VALUES (?, ?)', faction, Date.now() + PING_DELAY)
+    }
+    await this.setAlarm()
+    return this.pings().flatMap((ping) => (ping.due > 0 ? [ping.faction] : []))
   }
 
-  /** The delay is up: tell the seat that is still being waited for, if one is. */
+  private pings(): { faction: string; due: number }[] {
+    return this.sql.exec<{ faction: string; due: number }>('SELECT faction, due FROM ping').toArray()
+  }
+
+  /**
+   * Wake for the first seat due to be told. There is one alarm, and setting it moves it. One whose
+   * seat need not be told after all is left to go off: it finds nobody due and does nothing.
+   */
+  private async setAlarm(): Promise<void> {
+    const due = this.pings().flatMap((ping) => (ping.due > 0 ? [ping.due] : []))
+    if (due.length > 0) await this.state.storage.setAlarm(Math.min(...due))
+  }
+
+  /** A delay is up: tell each seat that is still being waited for and does not know it. */
   async alarm(): Promise<void> {
-    const ping = this.sql.exec<{ faction: string; due: number }>('SELECT faction, due FROM ping').toArray()[0]
-    if (ping === undefined) return
-    // An earlier ping's alarm, already on its way when play moved on to this one.
-    if (ping.due > Date.now()) return this.state.storage.setAlarm(ping.due)
+    const due = this.pings().filter((ping) => ping.due > 0 && ping.due <= Date.now())
     // Before sending, so that an alarm run again after a failure does not tell anybody twice.
-    this.sql.exec('DELETE FROM ping')
-    if (this.push === undefined) return
-    const gone = await sendPing(this.push, this.devices(ping.faction), this.names()[ping.faction] ?? ping.faction)
-    for (const device of gone) this.sql.exec('DELETE FROM device WHERE endpoint = ?', device.endpoint)
+    for (const { faction } of due) this.sql.exec('UPDATE ping SET due = 0 WHERE faction = ?', faction)
+    await this.setAlarm()
+    const { push } = this
+    if (push === undefined) return
+    const names = this.names()
+    const gone = await Promise.all(due.map(({ faction }) => sendPing(push, this.devices(faction), names[faction] ?? faction)))
+    for (const device of gone.flat()) this.sql.exec('DELETE FROM device WHERE endpoint = ?', device.endpoint)
   }
 
   private length(): number {
@@ -305,7 +322,7 @@ export class GameObject {
           expectedLength: number
           action: string
           takeBacks?: number
-          next?: string
+          next?: string | readonly string[]
         }
         const seat = this.seats().find((s) => s.seatToken === body.seatToken)
         if (seat === undefined) return json({ ok: false, reason: 'bad-seat' }, 403)
@@ -323,7 +340,9 @@ export class GameObject {
           return json(conflict, 409)
         }
         this.sql.exec('INSERT INTO journal (idx, action) VALUES (?, ?)', length, body.action)
-        const ping = await this.nowAsking(body.next === seat.faction ? undefined : body.next)
+        const pinged = await this.nowAsking([body.next ?? []].flat().filter((faction) => faction !== seat.faction))
+        // One seat goes as it always has, for a page older than the list.
+        const ping = pinged.length > 1 ? pinged : pinged[0]
         // After the write, so a client told of an entry can always read it back.
         this.broadcast({ from: length, entries: [body.action], takeBacks, ...(ping === undefined ? {} : { ping }) })
         const ok: AppendResult = { ok: true, length: length + 1 }
@@ -358,7 +377,7 @@ export class GameObject {
         this.sql.exec('DELETE FROM journal WHERE idx = ?', length - 1)
         this.sql.exec('INSERT INTO take_back (ord, idx, action) VALUES (?, ?, ?)', takeBacks, length - 1, last.action)
         // Play is back with the seat that took it back.
-        await this.nowAsking(undefined)
+        await this.nowAsking([])
         this.broadcast({ length: length - 1, takeBacks: takeBacks + 1 })
         const ok: UndoResult = { ok: true, length: length - 1, takeBacks: takeBacks + 1 }
         return json(ok)
@@ -421,7 +440,7 @@ export class GameObject {
         const body = (await request.json()) as { seatToken: string }
         const seat = this.seats().find((s) => s.seatToken === body.seatToken)
         if (seat === undefined) return json({ ok: false, reason: 'bad-seat' }, 403)
-        this.sql.exec('DELETE FROM ping WHERE faction = ?', seat.faction)
+        this.sql.exec('UPDATE ping SET due = 0 WHERE faction = ?', seat.faction)
         const ok: SeenResult = { ok: true }
         return json(ok)
       }

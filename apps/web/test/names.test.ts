@@ -318,7 +318,7 @@ describe('names in a joined game', () => {
 
   it('is offered to a seat and to nobody else', () => {
     const badge = (view: SeatView): string =>
-      renderToStaticMarkup(createElement(SeatBadge, { view, current: 'red', onRename: async () => ({ ok: true, names: {} }) }))
+      renderToStaticMarkup(createElement(SeatBadge, { view, waiting: ['red'], onRename: async () => ({ ok: true, names: {} }) }))
     expect(badge({ kind: 'seat', faction: 'blue' })).toContain('Set your name')
     expect(badge({ kind: 'spectator' })).not.toContain('<button')
     expect(badge({ kind: 'hotseat' })).toBe('')

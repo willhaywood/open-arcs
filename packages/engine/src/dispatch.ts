@@ -73,7 +73,7 @@ export interface AdvanceOptions {
 
 /**
  * Apply an action, then keep stepping while the engine can proceed without input.
- * Stops at an ask, a multi-ask or game over.
+ * Stops at an ask or game over.
  *
  * This is the loop rollouts extend: same code, the bot answers the asks.
  */

@@ -325,6 +325,25 @@ describe('GameObject turn notifications', () => {
     ])
   })
 
+  it('names every seat about to be told, and no longer one that knows', async () => {
+    const state = new FakeState()
+    const object = new GameObject(state, {}, pushing().push)
+    const three = [...seats, { faction: 'yellow', seatToken: 'yellow-token' }]
+    await object.fetch(post('/create', { options: {}, seats: three }))
+    for (const seatToken of ['blue-token', 'yellow-token']) await object.fetch(post('/notify', { seatToken, device, on: true }))
+    const sent: string[] = []
+    state.acceptWebSocket({ send: (m: string) => sent.push(m), close: () => {} })
+    const append = (expectedLength: number): Promise<Response> =>
+      object.fetch(post('/append', { ...toBlue, expectedLength, next: ['blue', 'yellow'] }))
+
+    await append(0)
+    await object.fetch(post('/seen', { seatToken: 'blue-token' }))
+    await append(1)
+    await object.fetch(post('/seen', { seatToken: 'yellow-token' }))
+    await append(2)
+    expect(sent.map((m) => (JSON.parse(m) as { ping?: unknown }).ping)).toEqual([['blue', 'yellow'], 'yellow', undefined])
+  })
+
   it('waits out the rest of the delay when an earlier alarm goes off in it', async () => {
     const state = new FakeState()
     const { push, told } = pushing()

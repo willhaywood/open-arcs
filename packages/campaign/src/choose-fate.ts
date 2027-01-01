@@ -19,8 +19,8 @@
  *     (docs/30 section 4.1).
  *   - **The development option** (`CampaignState.dealUnbuiltFates`): the pool is the whole set, and
  *     a player who completed may keep their fate, built or not. What is not built is played inert.
- *   - **The choice.** Each player holding two cards is asked, in turn order. The log says only that
- *     a player chose until the last has, as it does for the fate draw at setup (`fates.ts`).
+ *   - **The choice.** Every player holding two cards is asked at once. The log says only that a
+ *     player chose until the last has, as it does for the fate draw at setup (`fates.ts`).
  *   - **The reveal.** Each player's fate for the next act is named. A player who took a new one
  *     returns their Favors, each agent to its own player's supply. Scrapping the rest of the old
  *     set and taking the new one are named in the log only: what a Fate Set holds beyond the cards
@@ -28,7 +28,7 @@
  */
 
 import { Continue as C, Location, contentsOf, move, parseFigureId, shuffle } from '@arcs/engine'
-import type { Action, FactionId, GameState, RuleResult } from '@arcs/engine'
+import type { Action, Ask, FactionId, GameState, RuleResult } from '@arcs/engine'
 
 import { Favors } from './edicts.js'
 import { scrapSetAside } from './effects.js'
@@ -109,6 +109,18 @@ export function dealNextFates(state: GameState): RuleResult {
   return chooseNext(withCampaignState(said({ ...state, rng }, ...lines), { nextFateDraw }), ActOver())
 }
 
+/**
+ * Whether the fates were revealed between two positions, here or at setup (`fates.ts`). The last
+ * player to choose has then seen everyone else's, so their choice is not taken back.
+ */
+export function fatesRevealed(before: GameState, after: GameState): boolean {
+  const choosing = (state: GameState): boolean => {
+    const { fateDraw, nextFateDraw } = campaignState(state)
+    return Object.keys(fateDraw).length + Object.keys(nextFateDraw).length > 0
+  }
+  return choosing(before) && !choosing(after)
+}
+
 export function performChooseFate(state: GameState, action: Action): RuleResult {
   const faction = action['faction'] as FactionId
   const fate = action['fate'] as FateId
@@ -123,19 +135,18 @@ export function performChooseFate(state: GameState, action: Action): RuleResult 
   return chooseNext(chosen, action['then'] as Action)
 }
 
-/** The next player in turn order still holding two Fate cards chooses; once nobody is, the reveal. */
+/** Everyone still holding two Fate cards chooses; once nobody is, the reveal. */
 function chooseNext(state: GameState, then: Action): RuleResult {
   const { nextFateDraw, fates } = campaignState(state)
-  const next = state.initiativeOrder.find((f) => nextFateDraw[f]?.length === CHOICE)
-  if (next === undefined) return { state: reveal(state), continue: C.then(then) }
-  return {
-    state,
-    continue: C.ask(
-      next,
-      nextFateDraw[next]!.map((fate) => ChooseFate(next, fate, fate === fates[next], then)),
+  const choice = (f: FactionId): Ask =>
+    C.ask(
+      f,
+      nextFateDraw[f]!.map((fate) => ChooseFate(f, fate, fate === fates[f], then)),
       `Choose your fate for Act ${ACT_NAME[nextAct(state)]}`,
-    ),
-  }
+    )
+  const [next, ...others] = state.initiativeOrder.filter((f) => nextFateDraw[f]?.length === CHOICE)
+  if (next === undefined) return { state: reveal(state), continue: C.then(then) }
+  return { state, continue: C.askAll([choice(next), ...others.map(choice)]) }
 }
 
 /** Everyone's choice, revealed at once, and what a new fate costs the player who took it. */

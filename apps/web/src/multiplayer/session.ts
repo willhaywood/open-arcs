@@ -17,8 +17,9 @@
  * replays in about 23 ms at the engine's measured 0.049 ms per action, so the expensive-sounding
  * option is the cheap one.
  *
- * Conflicts are rare regardless: turns are strictly sequential, so the realistic causes are a
- * double-tap and a stale tab rather than genuine contention.
+ * Conflicts are rare regardless: turns are sequential, so the realistic causes are a double-tap and a
+ * stale tab. Genuine contention is two players answering what is asked of both at once, such as
+ * their fates, and there the one the server heard second is sent again (`publish`).
  *
  * ## What it does not do
  *
@@ -27,7 +28,7 @@
  * check is that this client *holds a seat* — a spectator publishes nothing.
  */
 
-import { decodeAction, encodeAction, replayCompatible } from '@arcs/engine'
+import { asksOf, decodeAction, encodeAction, replayCompatible } from '@arcs/engine'
 import type { Action, NewGameOptions, RuleResult } from '@arcs/engine'
 
 import { gameRegistry } from '../registry.js'
@@ -59,6 +60,8 @@ export interface SessionHost {
   adopt(options: NewGameOptions, result: RuleResult, record: readonly TakeBack[]): void
   /** Apply one action that arrived from elsewhere. Must not re-publish it. */
   applyRemote(action: Action): void
+  /** Take `action` as the player did, and publish it, if it is still offered to this seat. */
+  again(action: Action): Promise<void>
   /** A player set, changed or cleared their name (docs/17 section 7b). These are all of them. */
   renamed(names: PlayerNames): void
 }
@@ -221,7 +224,7 @@ export class Session {
       return
     }
     // Play has moved, so whoever was about to be told no longer is, and this names who is now.
-    this.pinged = push.ping === this.seatFaction
+    this.pinged = (Array.isArray(push.ping) ? push.ping : [push.ping]).includes(this.seatFaction)
     // A take-back, here or before a missed push: the journal was rewritten, so read it again.
     if (typeof push.takeBacks === 'number' && push.takeBacks !== this.takeBacks) {
       void this.resync()
@@ -331,24 +334,32 @@ export class Session {
    * `expectedLength` is the journal length **before** the action, which is what makes a double-tap a
    * no-op server-side. Deliberately not awaited by callers: the move is already on screen, and the
    * only outcome that needs handling is a conflict, which resolves itself by replaying.
+   *
+   * `among` says that others were asked at the same time. Then a conflict is most likely one of
+   * their answers, which leaves this one as good as it was, so it is sent again. Any other conflict
+   * means the move was made in a game that has gone on without it.
    */
-  async publish(action: Action, expectedLength: number): Promise<void> {
+  async publish(action: Action, expectedLength: number, among = false): Promise<void> {
     if (this.link.seatToken === undefined) return
+    const asked = this.asked()
     const outcome = await this.client.append(
       this.link.gameId,
       this.link.seatToken,
       expectedLength,
       encodeAction(action),
       this.takeBacks,
-      this.asked(),
+      // One seat goes as it always has, for a server older than the list.
+      asked.length > 1 ? asked : asked[0],
     )
-    if (!outcome.ok) await this.resync()
+    if (outcome.ok) return
+    await this.resync()
+    if (among) await this.host.again(action)
   }
 
-  /** The seat the game is waiting on, as this client has it. */
-  private asked(): string | undefined {
-    const cont = this.host.current()?.continue
-    return cont?.kind === 'ask' ? cont.faction : undefined
+  /** The seats the game is waiting on, as this client has it. */
+  private asked(): readonly string[] {
+    const game = this.host.current()
+    return game === null ? [] : asksOf(game.continue).map((ask) => ask.faction)
   }
 
   /**
@@ -356,7 +367,7 @@ export class Session {
    * polling. A wrong one costs a request.
    */
   private mayBePinged(): boolean {
-    return this.key !== undefined && this.seatFaction !== null && this.asked() === this.seatFaction
+    return this.key !== undefined && this.seatFaction !== null && this.asked().includes(this.seatFaction)
   }
 
   /**
