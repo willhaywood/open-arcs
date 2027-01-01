@@ -2091,8 +2091,8 @@ button.turn-meta:is(:hover, [aria-expanded='true']) {
   letter-spacing: 0.06em;
 }
 /*
- * The Empire's button and the Crises' share a row, and it stays in view where the column has more in
- * it than room and scrolls.
+ * The Empire's button, and the Crises' and the Edicts' under it, stay in view where the column has
+ * more in it than room and scrolls.
  */
 .empire-row {
   position: sticky;
@@ -2100,7 +2100,7 @@ button.turn-meta:is(:hover, [aria-expanded='true']) {
   z-index: 1;
   flex: 0 0 auto;
   display: flex;
-  /* One over the other where the column is at its narrowest. */
+  /* The two are one over the other where the column is at its narrowest. */
   flex-wrap: wrap;
   gap: 4px;
   width: 100%;
@@ -2114,7 +2114,10 @@ button.turn-meta:is(:hover, [aria-expanded='true']) {
   font-size: 10px;
   letter-spacing: 0.06em;
 }
-/* What the Crises would do, in the red of a strike. */
+.empire-row .empire-panel:first-child {
+  flex-basis: 100%;
+}
+/* What the Crises would do, in the red of a strike. The Edicts are the Empire's, in its purple. */
 .empire-panel.crises {
   color: #ffb3a6;
   background: linear-gradient(180deg, rgba(217, 75, 63, 0.28), rgba(217, 75, 63, 0.08));
@@ -2128,7 +2131,11 @@ button.turn-meta:is(:hover, [aria-expanded='true']) {
   color: #190805;
   background: #d9604f;
 }
-.empire-panel.crises:disabled {
+.empire-panel.edicts.on {
+  color: #0e0819;
+  background: #a88cf0;
+}
+.empire-panel:disabled {
   opacity: 0.45;
   cursor: default;
 }
@@ -8685,8 +8692,8 @@ button.pb-mini-tally:is(:hover, :focus-visible, [aria-expanded='true']) b {
   }
 }
 /*
- * Campaign: what the Crises would do as the board stands, a column to each side. In an event's
- * place, over the hand and the boards, with the map in play beside it.
+ * Campaign: what the Crises or the Edicts would do as the board stands, a column to each side. In an
+ * event's place, over the hand and the boards, with the map in play beside it.
  */
 .crisis-band {
   grid-column: 1 / -1;
@@ -8832,6 +8839,10 @@ button.pb-mini-tally:is(:hover, :focus-visible, [aria-expanded='true']) b {
   font-size: 10px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
+}
+.edicts .crisis-table .cr-kind > th {
+  border-bottom-color: rgba(138, 107, 214, 0.5);
+  color: #c9b8f5;
 }
 .crisis-table .cr-quiet > * {
   color: var(--muted);
@@ -11840,8 +11851,9 @@ button.portal-secret:hover {
     letter-spacing: 0.05em;
   }
 
-  /* What the Crises would do has the same place, whichever tab is up. With no room for a column to
-     each side, a Crisis is a few lines: its name, and then each side it does something to, by name. */
+  /* What the Crises or the Edicts would do has the same place, whichever tab is up. With no room for
+     a column to each side, each is a few lines: its name, and then each side it does something to,
+     by name. */
   .crisis-band {
     grid-column: 1;
     grid-row: rest-start / tray-end;

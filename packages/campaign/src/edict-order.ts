@@ -99,9 +99,13 @@ const applies = (state: GameState, { id, inForce }: Edict): boolean =>
 export const fateEdictsInForce = (state: GameState): readonly string[] =>
   EDICTS.filter((edict) => applies(state, edict)).flatMap(({ id }) => id ?? [])
 
+/** The edicts in force in the order they resolve: the card of each a fate's is, and its step. */
+export const edictsInForce = (state: GameState): readonly { readonly id?: string; readonly step: string }[] =>
+  EDICTS.filter((edict) => applies(state, edict))
+
 /** Resolve the Edicts: each in force, lowest number first, and then what play was about to do. */
 export function performEdicts(state: GameState, action: Action): RuleResult {
-  const first = EDICTS.filter((edict) => applies(state, edict)).reduceRight<Action>(
+  const first = edictsInForce(state).reduceRight<Action>(
     (then, edict) => ({ type: edict.step, then }),
     action['then'] as Action,
   )

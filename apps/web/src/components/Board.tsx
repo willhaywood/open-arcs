@@ -85,8 +85,8 @@ interface Props {
   cont: Continue
   /** The strip between the map and the hand, where the hint goes so that it covers no system. */
   hintSlot?: HTMLElement | null
-  /** Campaign: the systems the Crises would strike, while the table of them is open. */
-  crises?: readonly SystemId[] | undefined
+  /** Campaign: the systems the Crises or the Edicts would be in, while the table of either is open. */
+  forecast?: ReturnType<typeof stepMarks>
 }
 
 /** Systems a battle may be declared in, from `battle/system` actions — click to fight there. */
@@ -1278,7 +1278,7 @@ function clearOfFlags(hint: HTMLElement): number | null {
   return Math.ceil(edge - Math.min(...flags.map((f) => f.left)) + FLAG_GAP)
 }
 
-export function Board({ state, cont, hintSlot = null, crises }: Props): JSX.Element {
+export function Board({ state, cont, hintSlot = null, forecast }: Props): JSX.Element {
   const systems = state.board.systems.map(systemInfo)
   const { origins, onward } = moveGraph(cont)
   const [from, setFrom] = useState<string | null>(null)
@@ -1376,7 +1376,7 @@ export function Board({ state, cont, hintSlot = null, crises }: Props): JSX.Elem
   const battleSys = battleSystems(cont)
   const rifles = riflesSystems(cont)
   const uprising = uprisingSystems(state, cont)
-  const eventMarks = stepMarks(state, cont) ?? (crises === undefined ? undefined : { systems: crises, mark: 'struck' })
+  const eventMarks = stepMarks(state, cont) ?? forecast
   const repairs = repairTargets(state, cont)
   const piecePicks = piecePickTargets(state, cont)
   const scrap = scrapChoice(state, cont)
