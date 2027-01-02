@@ -24,7 +24,7 @@ directory = "../../apps/web/dist"
 # does, which already routes the API correctly — every `/games/...` path is a 404 in `dist`. Naming
 # the routes anyway makes that a guarantee rather than a coincidence: without it, the day someone
 # adds a `games/` folder to the client is the day the API starts quietly returning HTML.
-run_worker_first = ["/games", "/games/*"]
+run_worker_first = ["/games", "/games/*", "/reports"]
 
 [[durable_objects.bindings]]
 name = "GAMES"

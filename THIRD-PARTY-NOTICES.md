@@ -104,3 +104,12 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## 4. Sentry, and what the site sends
+
+When something goes wrong on <https://open-arcs.dev> or its GitHub Pages copy, the site sends the
+error to **Sentry** (<https://sentry.io>), with the browser it was in. One visit in ten also sends
+how long the page took to load and to answer a click. A report that you write is sent with the game
+you are in. None of it has your name, your email address or your link to a game in it, and the
+Sentry project is set to store no IP addresses or locations.
+[docs/33-reports.md](docs/33-reports.md) has the detail.

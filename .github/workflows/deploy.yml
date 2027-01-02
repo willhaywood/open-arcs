@@ -42,6 +42,12 @@ concurrency:
   group: deploy-${{ github.event_name }}
   cancel-in-progress: false
 
+# Crash and player reports (docs/33). A DSN only says where reports go, and is in the page anyway. The
+# token can add to the Sentry project, so it is a secret; without it the source maps are not sent.
+env:
+  VITE_SENTRY_DSN: https://02488da76930b1902f978f504a09a6e4@o4512707076227072.ingest.de.sentry.io/4512707095167056
+  VITE_SENTRY_RELEASE: ${{ github.sha }}
+
 jobs:
   # --- Cloudflare: the client and the API, one origin -------------------------------------------
   cloudflare:
@@ -69,6 +75,9 @@ jobs:
       # the empty string. Getting that wrong is silent: the site builds and serves, and the online
       # button is simply missing.
       - name: Build the client
+        env:
+          VITE_SENTRY_ENVIRONMENT: ${{ github.event_name == 'push' && 'uat' || 'production' }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
         run: npm run build:site
 
       - name: Trim campaign art from the deploy
@@ -181,7 +190,7 @@ jobs:
           if [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
             unset CLOUDFLARE_ACCOUNT_ID
           fi
-          npx wrangler deploy --config packages/server/wrangler.toml --env "$WRANGLER_ENV"
+          npx wrangler deploy --config packages/server/wrangler.toml --env "$WRANGLER_ENV" --var "SENTRY_DSN:$VITE_SENTRY_DSN"
 
   # --- GitHub Pages: the same client, hotseat only. Production only -----------------------------
   build:
@@ -205,6 +214,8 @@ jobs:
       - name: Build
         env:
           BASE_PATH: /open-arcs/
+          VITE_SENTRY_ENVIRONMENT: pages
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
         run: npm run -w apps/web build
 
       # docs/16 section 3: the build dereferences the public/game-assets symlink and copies all

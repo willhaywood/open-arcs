@@ -11,11 +11,13 @@
   "dependencies": {
     "@arcs/campaign": "*",
     "@arcs/engine": "*",
+    "@arcs/server": "*",
+    "@sentry/react": "^11.30.0",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1",
-    "@arcs/server": "*"
+    "react-dom": "^18.3.1"
   },
   "devDependencies": {
+    "@sentry/bundler-plugins": "^11.30.0",
     "@types/react": "^18.3.0",
     "@types/react-dom": "^18.3.0",
     "@vitejs/plugin-react": "^6.3.1",
