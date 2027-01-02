@@ -88,11 +88,23 @@ const panel = (r: RuleResult): string =>
   renderToStaticMarkup(createElement(EventStop, { state: r.state, cont: r.continue }))
 
 describe("Planet-Eater Loose's dice, in the event panel", () => {
-  it('are drawn by their faces, with what the hits come to', () => {
+  it('are thrown there, and what they come to waits for them to land', () => {
+    const html = panel(rolling(4, (n) => n === 3))
+    expect(html.match(/class="die"/g)).toHaveLength(4)
+    expect(html).toContain('class="dice-finish"')
+    // What they come to, and the buttons.
+    expect(html.match(/class="es-(next|foot) waits"/g)).toHaveLength(2)
+    expect(html).not.toMatch(/Hit|Blank/)
+  })
+
+  it('are said in words once they have landed, with what the hits come to', () => {
+    vi.stubGlobal('window', { matchMedia: (q: string) => ({ matches: q.includes('prefers-reduced-motion') }) })
     const html = panel(rolling(4, (n) => n === 3))
     expect(html).toContain('Planet-Eater Loose')
-    expect(html.match(/alt="Hit"/g)).toHaveLength(3)
-    expect(html.match(/alt="Blank"/g)).toHaveLength(1)
+    expect(html).not.toContain('dice-finish')
+    expect(html).not.toContain('waits')
+    const words = /role="img" aria-label="([^"]*)"/.exec(html)![1]!.split(', ')
+    expect([...words].sort()).toEqual(['Blank', 'Hit', 'Hit', 'Hit'])
     expect(html).toContain('gains 3 Power')
     expect(html).not.toContain('It stays in the Court')
     // The event's own dice are not this roll's.

@@ -180,6 +180,8 @@ export type EventStep =
       readonly card: string
       readonly faction: FactionId
       readonly rolls: readonly DieRoll[]
+      /** The dice rolled again with Empath's Vision, by their places in the roll. Absent before that. */
+      readonly again?: readonly number[]
       readonly hits: number
       /** The hits it takes. */
       readonly needs: number

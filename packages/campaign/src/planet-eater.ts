@@ -190,7 +190,7 @@ export function rollForEater(state: GameState, action: Action): RuleResult | und
     }
   }
   const [{ rolls }, rng] = rollPoolDetailed(state.rng, { skirmish: dice, assault: 0, raid: 0 })
-  return showRoll({ ...state, rng }, faction, rolls, action, false)
+  return showRoll({ ...state, rng }, faction, rolls, action)
 }
 
 const hitsOf = (rolls: readonly DieRoll[]): number => tallyOf(rolls).hits
@@ -198,13 +198,22 @@ const hitsOf = (rolls: readonly DieRoll[]): number => tallyOf(rolls).hits
 /** The dice with no hit, by where they are in the roll. */
 const blanks = (rolls: readonly DieRoll[]): readonly number[] => rolls.flatMap((die, i) => (hitsOf([die]) === 0 ? [i] : []))
 
-/** The stop on a roll, with Empath's Vision's reroll while it could still make the hits. */
-function showRoll(state: GameState, faction: FactionId, rolls: readonly DieRoll[], secure: Action, again: boolean): RuleResult {
+/**
+ * The stop on a roll, with Empath's Vision's reroll while it could still make the hits. `again` are
+ * the dice that reroll took.
+ */
+function showRoll(
+  state: GameState,
+  faction: FactionId,
+  rolls: readonly DieRoll[],
+  secure: Action,
+  again?: readonly number[],
+): RuleResult {
   const hits = hitsOf(rolls)
-  const rolled = `${faction} ${again ? "rolled the blank dice again (Empath's Vision)" : `rolled ${count(rolls.length, 'skirmish die', 'skirmish dice')}`}`
+  const rolled = `${faction} ${again !== undefined ? "rolled the blank dice again (Empath's Vision)" : `rolled ${count(rolls.length, 'skirmish die', 'skirmish dice')}`}`
   const go: Action = { type: EVENT_CONTINUE, faction, then: { ...secure, hits }, label: 'Continue' }
   const reroll: Action[] =
-    !again && hits < EATER_HITS && rolls.length >= EATER_HITS && loreActive(state, faction, EMPATHS_VISION)
+    again === undefined && hits < EATER_HITS && rolls.length >= EATER_HITS && loreActive(state, faction, EMPATHS_VISION)
       ? [
           {
             type: 'campaign/planet-eater-reroll',
@@ -216,7 +225,15 @@ function showRoll(state: GameState, faction: FactionId, rolls: readonly DieRoll[
       : []
   return {
     state: withCampaignState(said(state, `Planet-Eater Loose: ${rolled}: ${count(hits, 'hit')}`), {
-      step: { kind: 'subdue', card: PLANET_EATER_LOOSE, faction, rolls, hits, needs: EATER_HITS },
+      step: {
+        kind: 'subdue',
+        card: PLANET_EATER_LOOSE,
+        faction,
+        rolls,
+        ...(again === undefined ? {} : { again }),
+        hits,
+        needs: EATER_HITS,
+      },
     }),
     continue: C.ask(faction, [go, ...reroll], `Planet-Eater Loose: ${count(hits, 'hit')} of the ${EATER_HITS} it takes`),
   }
@@ -226,8 +243,9 @@ function performReroll(state: GameState, action: Action): RuleResult {
   const faction = action['faction'] as FactionId
   const step = campaignState(state).step
   if (step?.kind !== 'subdue' || step.faction !== faction) throw new Error('no roll for Planet-Eater Loose is on show')
-  const [rolls, rng] = rerollAt(state.rng, step.rolls, blanks(step.rolls))
-  return showRoll({ ...state, rng }, faction, rolls, action['then'] as Action, true)
+  const again = blanks(step.rolls)
+  const [rolls, rng] = rerollAt(state.rng, step.rolls, again)
+  return showRoll({ ...state, rng }, faction, rolls, action['then'] as Action, again)
 }
 
 /**

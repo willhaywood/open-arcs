@@ -58,6 +58,10 @@ export function rolledAt(journal: readonly string[], entry: number, count: numbe
   return { entry, thrown: (again as readonly number[] | undefined) ?? Array.from({ length: count }, (_, i) => i) }
 }
 
+/** What a roll is known by: where it sits in the journal, and its faces. */
+export const seedOf = (entry: number, dice: readonly { readonly die: string; readonly face: number }[]): string =>
+  `${entry}|${dice.map((d) => `${d.die}${d.face}`).join(',')}`
+
 export const DIE = 54
 const HALF = DIE / 2
 /** One die's share of a row, and of the depth of the tray. */
@@ -86,9 +90,8 @@ export interface Tray {
   readonly places: readonly (readonly [number, number])[]
 }
 
-/** The tray for so many dice in a window with `px` of room. */
-export function trayFor(count: number, px: number): Tray {
-  const scale = Math.min(1, Math.max(0.6, px / 560))
+/** The tray for so many dice in a window with `px` of room, drawn to fit it or at a size of its own. */
+export function trayFor(count: number, px: number, scale = Math.min(1, Math.max(0.6, px / 560))): Tray {
   const span = px / scale
   // The near edge is drawn wider than the far one, and has to fit.
   const width = Math.floor(span * 0.9)

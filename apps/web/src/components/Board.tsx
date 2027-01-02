@@ -65,6 +65,7 @@ import { store, useMoves } from '../store.js'
 import { stepMarks } from '../event-step.js'
 import { revoltHint, revoltsOffered } from '../freedom.js'
 import { touchText } from '../touch-words.js'
+import type { EventDice } from './EventDice.js'
 import { modeOf } from './Hand.js'
 import { rumorArt, rumorsShown } from './Rumors.js'
 import { SystemFacts, SystemTip, systemNear } from './SystemTip.js'
@@ -87,6 +88,11 @@ interface Props {
   hintSlot?: HTMLElement | null
   /** Campaign: the systems the Crises or the Edicts would be in, while the table of either is open. */
   forecast?: ReturnType<typeof stepMarks>
+  /**
+   * Campaign: what an event's dice have done to the marks they make. Held back while they are in the
+   * air, and lit up one after another once they have landed.
+   */
+  marks?: EventDice['marks']
 }
 
 /** Systems a battle may be declared in, from `battle/system` actions — click to fight there. */
@@ -1278,7 +1284,7 @@ function clearOfFlags(hint: HTMLElement): number | null {
   return Math.ceil(edge - Math.min(...flags.map((f) => f.left)) + FLAG_GAP)
 }
 
-export function Board({ state, cont, hintSlot = null, forecast }: Props): JSX.Element {
+export function Board({ state, cont, hintSlot = null, forecast, marks }: Props): JSX.Element {
   const systems = state.board.systems.map(systemInfo)
   const { origins, onward } = moveGraph(cont)
   const [from, setFrom] = useState<string | null>(null)
@@ -1376,7 +1382,7 @@ export function Board({ state, cont, hintSlot = null, forecast }: Props): JSX.El
   const battleSys = battleSystems(cont)
   const rifles = riflesSystems(cont)
   const uprising = uprisingSystems(state, cont)
-  const eventMarks = stepMarks(state, cont) ?? forecast
+  const eventMarks = (marks === 'held' ? undefined : stepMarks(state, cont)) ?? forecast
   const repairs = repairTargets(state, cont)
   const piecePicks = piecePickTargets(state, cont)
   const scrap = scrapChoice(state, cont)
@@ -1738,10 +1744,14 @@ export function Board({ state, cont, hintSlot = null, forecast }: Props): JSX.El
             * or about to be spared a Crisis locked on, and the systems the dice point at ahead of
             * time as bare rings.
             */}
-          {eventMarks?.systems.map((id) => {
+          {eventMarks?.systems.map((id, i) => {
             const { cx, cy } = centreOf(state, id)
             return (
-              <g key={`step-${id}`} className={`sys-mark ${eventMarks.mark}`}>
+              <g
+                key={`step-${id}`}
+                className={`sys-mark ${eventMarks.mark}${marks === 'in turn' ? ' lights' : ''}`}
+                style={marks === 'in turn' ? { animationDelay: `${i * 110}ms` } : undefined}
+              >
                 <title>{systemName(id)}</title>
                 <Reticle
                   cx={cx}

@@ -4302,33 +4302,33 @@ button.pb-mini-tally:is(:hover, :focus-visible, [aria-expanded='true']) b {
  * corners come up empty and the cube reads as floating discs. The face is filled with the die's
  * own body colour (`--die-face`, sampled from the art) to close them.
  *
- * Do NOT scale the image up to cover the corners instead: `overflow: hidden` does not clip a
- * face inside a `transform-style: preserve-3d` cube, so the art spills past the die's edge.
- *
  * **The shade must go over the art, not under it.** Under it, the bare corners darken and the disc
  * does not, which draws a seam at the disc's edge that no amount of colour-matching can close.
  */
 .die-side,
+.die-edge,
 .die-core {
   position: absolute;
-  left: -27px;
-  top: -27px;
-  width: 54px;
-  height: 54px;
-  border-radius: 11px;
-  background: var(--die-face, #10131b);
   backface-visibility: hidden;
-  transform: var(--side) translateZ(27px);
   transition: filter 200ms ease;
 }
+/* A 54px die, less the 5px `Dice3D.tsx` takes off each edge. It lays the strips that close them. */
+.die-side {
+  left: -22px;
+  top: -22px;
+  width: 44px;
+  height: 44px;
+  overflow: hidden;
+  background: var(--die-face, #10131b);
+  transform: var(--side) translateZ(27px);
+}
 .die-core {
-  left: -25.5px;
-  top: -25.5px;
-  width: 51px;
-  height: 51px;
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--die-face, #10131b) 72%, #000);
-  transform: var(--side) translateZ(25.5px);
+  left: -23.5px;
+  top: -23.5px;
+  width: 47px;
+  height: 47px;
+  background: color-mix(in srgb, var(--die-face, #10131b) 60%, #000);
+  transform: var(--side) translateZ(23.5px);
 }
 .die .front {
   --side: rotateY(0deg);
@@ -4348,21 +4348,53 @@ button.pb-mini-tally:is(:hover, :focus-visible, [aria-expanded='true']) b {
 .die .bottom {
   --side: rotateX(-90deg);
 }
-.die-side img {
-  display: block;
-  width: 100%;
-  height: 100%;
+/* A side's picture is of the whole side, and its plain margin is what the edges take. */
+.die-side img,
+.die-side svg {
+  position: absolute;
+  inset: -5px;
+  width: 54px;
+  height: 54px;
+}
+/* The event die and the number die: glossy black, with white sides. */
+.ed-side {
+  background: linear-gradient(150deg, #4a4a53, #27272c 38%, #141417 72%, #1e1e23);
+}
+.ed-ink {
+  fill: #fbfaf6;
+  stroke: #fbfaf6;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+.ed-cut {
+  fill: #151518;
+  stroke: #151518;
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+}
+.ed-line {
+  fill: none;
+  stroke: #fbfaf6;
+  stroke-width: 3.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ed-number {
+  fill: #fbfaf6;
+  font-family: var(--font-display);
+  font-size: 76px;
+  font-weight: 700;
+  text-anchor: middle;
 }
 .die-shade {
   position: absolute;
   inset: 0;
-  border-radius: inherit;
   background: #000;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3);
 }
 /* Not merely disabled: this source is not allowed to touch these, and that has to read at a
    glance next to the ones it can. On the faces, as fading the die itself would flatten it. */
 .die.locked .die-side,
+.die.locked .die-edge,
 .die.locked .die-core {
   filter: grayscale(0.8) brightness(0.4);
 }
@@ -8626,6 +8658,9 @@ button.pb-mini-tally:is(:hover, :focus-visible, [aria-expanded='true']) b {
   width: auto;
   max-height: none;
   overflow: hidden;
+  scrollbar-gutter: auto;
+  /* Dice are thrown across their own column, which has no padding. */
+  --da-side: 0px;
   display: grid;
   grid-template-columns: minmax(200px, 250px) minmax(0, 1fr) auto;
   grid-template-rows: minmax(0, 1fr);
@@ -8707,6 +8742,135 @@ button.pb-mini-tally:is(:hover, :focus-visible, [aria-expanded='true']) b {
 @media (max-width: 920px) {
   .da-modal.event-stop {
     padding: 12px 14px;
+  }
+}
+/*
+ * Campaign: an event's dice, thrown over the map (`EventDice.tsx`). The map dims and the dice are at
+ * the size of it; then they go down to the panel, which opens as they do.
+ */
+.map-throw {
+  position: absolute;
+  inset: 0;
+  z-index: 70;
+  --da-side: 0px;
+  display: grid;
+  grid-template: 11% auto auto / 100%;
+  align-content: start;
+  cursor: pointer;
+  user-select: none;
+  animation: map-throw-in 200ms ease-out;
+}
+/* The dimming, apart from the dice. */
+.map-throw::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 42%, rgba(70, 62, 52, 0.86), rgba(12, 11, 16, 0.84) 58%, rgba(6, 6, 10, 0.72));
+  transition: opacity 300ms;
+}
+/* On a wide screen the map does not fill the cell across, and the dimming fades out beside it. */
+@media (min-width: 641px) and (min-height: 501px) and
+  (not ((min-width: 521px) and (max-width: 1000px) and (min-aspect-ratio: 4/3) and (hover: none) and (pointer: coarse))) {
+  .map-throw::before {
+    mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
+  }
+}
+@keyframes map-throw-in {
+  from {
+    opacity: 0;
+  }
+}
+.map-throw-dice {
+  grid-row: 2;
+  transition:
+    translate 400ms ease-in,
+    scale 400ms ease-in,
+    opacity 400ms ease-in;
+}
+.map-throw .dice-tray {
+  margin: 0;
+}
+.map-throw .dice-clip {
+  inset: -400px 0;
+}
+.map-throw .dice-world {
+  top: 400px;
+}
+.map-throw .dice-floor {
+  border: 0;
+  background: none;
+}
+/* A press anywhere on the map. */
+.map-throw .dice-finish {
+  inset: -400px 0;
+  height: auto;
+}
+.map-throw-says {
+  position: relative;
+  grid-row: 3;
+  margin: clamp(4px, 1.4vh, 14px) 0 0;
+  text-align: center;
+  color: #f4efe2;
+  text-shadow: 0 2px 10px #000;
+  opacity: 0;
+  scale: 0.7;
+}
+.map-throw-says.on {
+  opacity: 1;
+  scale: 1;
+  transition:
+    opacity 180ms,
+    scale 340ms cubic-bezier(0.2, 1.7, 0.4, 1);
+}
+.map-throw-says b {
+  display: block;
+  font: 800 clamp(26px, 3.4vw, 48px) / 1.1 var(--font-display);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.map-throw-says.crises b {
+  color: #b6e29a;
+}
+.map-throw-says.edicts b {
+  color: #d2c2ff;
+}
+.map-throw-says span {
+  font-size: clamp(14px, 1.4vw, 19px);
+}
+.map-throw.away {
+  pointer-events: none;
+}
+.map-throw.away::before {
+  opacity: 0;
+}
+.map-throw.away .map-throw-dice {
+  translate: -30% 110%;
+  scale: 0.45;
+  opacity: 0;
+}
+.map-throw.away .map-throw-says {
+  opacity: 0;
+  transition: opacity 200ms;
+}
+.event-band.arriving {
+  animation: event-band-in 320ms ease-out;
+}
+@keyframes event-band-in {
+  from {
+    opacity: 0;
+    translate: 0 40px;
+  }
+}
+/* The systems the dice point at, one after another. */
+.sys-mark.lights {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sys-mark-lights 420ms cubic-bezier(0.2, 1.6, 0.4, 1) backwards;
+}
+@keyframes sys-mark-lights {
+  from {
+    opacity: 0;
+    transform: scale(2.1);
   }
 }
 /*
@@ -8892,17 +9056,32 @@ button.pb-mini-tally:is(:hover, :focus-visible, [aria-expanded='true']) b {
   gap: 8px;
   margin: 0 0 12px;
 }
-/* Planet-Eater Loose's skirmish dice, by their faces. */
-.es-skirmish {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 0 0 8px;
+/* What the dice came to, while they are in the air. */
+.event-stop .waits {
+  visibility: hidden;
 }
-.es-skirmish img {
-  width: 34px;
-  height: 34px;
-  border-radius: 5px;
+/* A throw needs more room than dice at rest. What is under it gives up its own, and no bar shows. */
+.event-stop .es-detail .waits {
+  display: none;
+}
+.event-stop .es-detail:has(.dice-finish) {
+  overflow: hidden;
+}
+.event-stop .dice-tray {
+  margin: 0 0 10px;
+}
+/* Lighter than a battle's, for black dice to be seen on. */
+.event-stop .dice-floor {
+  background: radial-gradient(ellipse at 50% 35%, #6b6070, #342d3b 85%);
+}
+/* As for a dialog with dice in it, the columns keep the place of a scroll bar. The panel has none. */
+.event-stop :is(.es-lead, .es-detail):has(.dice-tray) {
+  scrollbar-gutter: stable;
+}
+@supports not (scrollbar-gutter: stable) {
+  .event-stop :is(.es-lead, .es-detail):has(.dice-tray) {
+    overflow-y: scroll;
+  }
 }
 .es-die {
   padding: 4px 10px;

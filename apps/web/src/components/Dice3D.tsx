@@ -3,15 +3,16 @@
  *
  * The faces are already decided by the engine's seeded roll; this only stages the reveal.
  * `dice-throw.ts` works out how the dice fly, bounce and come to rest, and this draws it: a cube
- * to a die, carrying its type's six face arts, with its shadow on the tray under it. A roll that is
- * not thrown, as it has been watched or the device asks for less motion, is drawn in its places at
- * once.
+ * to a die, with a picture to a side, and its shadow on the tray under it. A roll that is not
+ * thrown, as it has been watched or the device asks for less motion, is drawn in its places at once.
+ *
+ * The battle dice are here. The campaign's event and number dice are `EventDice.tsx`.
  */
 
 import { tallyOf } from '@arcs/engine'
 import type { DieRoll, DieType, GameState } from '@arcs/engine'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { CSSProperties } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 
 import { dieArt } from '../dice-art.js'
 import { diceSoundOn, knock, setDiceSound } from '../dice-sound.js'
@@ -22,6 +23,7 @@ import {
   inPlace,
   matrixOf,
   placeBox,
+  seedOf,
   throwDepth,
   throwDice,
   trayFor,
@@ -56,27 +58,120 @@ const DIE_COLOR: Record<DieType, string> = {
   Raid: '#d07430',
 }
 
-// --- one frame ------------------------------------------------------------------
+/** A die as it is drawn. */
+export interface Cube {
+  /** Its kind. Dice of one kind line up in the order they land. */
+  readonly die: string
+  /** The side on top, 1 to 6 (`CUBE_FACES`). */
+  readonly face: number
+  readonly color: string
+  /** What is on each side. */
+  readonly sides: readonly ReactNode[]
+  /** Whether it is pointed out once it has landed. */
+  readonly counts: boolean
+}
+
+/** A battle die, pointed out if it did anything for the attacker. */
+export function battleCube(d: DieRoll): Cube {
+  const { hits, buildings, keys } = tallyOf([d])
+  return {
+    die: d.die,
+    face: d.face,
+    color: DIE_COLOR[d.die],
+    sides: CUBE_FACES.map((_, f) => <img key={f} src={dieArt(d.die, f + 1)} alt="" />),
+    counts: hits + buildings + keys > 0,
+  }
+}
+
+// --- the solid ------------------------------------------------------------------
 
 const px = (n: number): string => `${n.toFixed(2)}px`
+const cells = (matrix: readonly number[]): string => matrix.map((n) => Number(n.toFixed(4))).join(', ')
+
+type Vec = readonly [number, number, number]
+const cross = (a: Vec, b: Vec): Vec => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+const unit = (a: Vec): Vec => {
+  const long = Math.hypot(...a)
+  return [a[0] / long, a[1] / long, a[2] / long]
+}
+
+/** How much is taken off a die's edges. `styles.css` has the sides that much smaller. */
+export const CUT = 5
+/** How far each piece goes past the next, so that they close. */
+const LAP = 0.7
+
+/** A piece of a die between its sides. */
+interface Facet {
+  /** Which ways it is lit: a strip goes over from one side to the next, and looks round for it. */
+  readonly faces: readonly Vec[]
+  readonly style: CSSProperties
+}
+
+/**
+ * What closes a die between its six sides: a strip along each of the 12 edges, and a triangle at
+ * each of the 8 corners. With them it is a solid, all of it flat pieces that meet. Nothing can be
+ * seen through it at any turn, and a piece that is not drawn, as it faces away, is edge on as it goes.
+ */
+const FACETS: readonly Facet[] = [-1, 0, 1]
+  .flatMap((x) => [-1, 0, 1].flatMap((y) => [-1, 0, 1].map((z): Vec => [x, y, z])))
+  .filter((at) => at.filter((n) => n !== 0).length >= 2)
+  .map((at) => {
+    const out = unit(at)
+    const edge = at.includes(0)
+    // An edge's strip runs along it. A corner's triangle points at the side above or under it.
+    const down: Vec = edge
+      ? cross(out, [1 - Math.abs(at[0]), 1 - Math.abs(at[1]), 1 - Math.abs(at[2])])
+      : unit([at[0], at[1], -2 * at[2]])
+    const along = cross(down, out)
+    const wide = edge ? DIE - 2 * CUT + LAP : ((2 * Math.sqrt(6)) / 3) * CUT + 2 * LAP
+    const high = edge ? Math.SQRT2 * CUT + LAP : wide
+    const middle = at.map((n) => n * (DIE / 2 - (edge ? CUT / 2 : (2 * CUT) / 3)))
+    const toward = (side: Vec): number => side[0] * down[0] + side[1] * down[1] + side[2] * down[2]
+    const sides = ([[at[0], 0, 0], [0, at[1], 0], [0, 0, at[2]]] as const)
+      .filter((side) => side.some((n) => n !== 0))
+      .sort((a, b) => toward(a) - toward(b))
+    return {
+      faces: edge ? [sides[0]!, out, sides[1]!] : [out, out],
+      style: {
+        left: px(-wide / 2),
+        top: px(-high / 2),
+        width: px(wide),
+        height: px(high),
+        transform: `matrix3d(${cells([...along, 0, ...down, 0, ...out, 0, ...middle, 1])})`,
+        ...(edge ? {} : { clipPath: 'polygon(50% 0, 93.3% 75%, 6.7% 75%)' }),
+      },
+    }
+  })
+
+// --- one frame ------------------------------------------------------------------
 
 /** Where the light is: over the player's left shoulder, and high. */
-const LIGHT = [-0.342, -0.44, 0.83] as const
+const LIGHT: Vec = [-0.342, -0.44, 0.83]
 
-/** What a die in this pose looks like: its own place, the shade on each face, and its shadow. */
-function look({ at: [x, y, z], turn }: Pose): { die: string; shades: string[]; shadow: CSSProperties } {
+/** What a die in this pose looks like: its own place, the light on each piece of it, and its shadow. */
+function look(
+  { at: [x, y, z], turn }: Pose,
+  color: string,
+): { die: string; shades: string[]; edges: string[]; shadow: CSSProperties } {
   const m = matrixOf(turn)
-  const cells = [m[0], m[3], m[6], 0, m[1], m[4], m[7], 0, m[2], m[5], m[8], 0, 0, 0, 0, 1].map((n) => Number(n.toFixed(4)))
+  const lit = (n: Vec): number =>
+    (m[0] * n[0] + m[1] * n[1] + m[2] * n[2]) * LIGHT[0] +
+    (m[3] * n[0] + m[4] * n[1] + m[5] * n[2]) * LIGHT[1] +
+    (m[6] * n[0] + m[7] * n[1] + m[8] * n[2]) * LIGHT[2]
+  const shade = (n: Vec): number => Math.min(0.62, Math.max(0, 0.52 - 0.62 * lit(n)))
+  const body = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16))
+  // The edges shine where they face the light.
+  const tone = (n: Vec): string => {
+    const dark = 1 - shade(n)
+    const shine = 0.5 * Math.max(0, lit(n)) ** 6
+    return `rgb(${body.map((c) => Math.round(c * dark * (1 - shine) + 255 * shine)).join(' ')})`
+  }
+  const turned = [m[0], m[3], m[6], 0, m[1], m[4], m[7], 0, m[2], m[5], m[8], 0, 0, 0, 0, 1]
   const up = Math.max(0, z - DIE / 2)
   return {
-    die: `translate3d(${px(x)}, ${px(y)}, ${px(z)}) matrix3d(${cells.join(', ')})`,
-    shades: FACE_NORMALS.map((n) => {
-      const lit =
-        (m[0] * n[0] + m[1] * n[1] + m[2] * n[2]) * LIGHT[0] +
-        (m[3] * n[0] + m[4] * n[1] + m[5] * n[2]) * LIGHT[1] +
-        (m[6] * n[0] + m[7] * n[1] + m[8] * n[2]) * LIGHT[2]
-      return Math.min(0.62, Math.max(0, 0.52 - 0.62 * lit)).toFixed(3)
-    }),
+    die: `translate3d(${px(x)}, ${px(y)}, ${px(z)}) matrix3d(${cells(turned)})`,
+    shades: FACE_NORMALS.map((n) => shade(n).toFixed(3)),
+    edges: FACETS.map(({ faces }) => `linear-gradient(${faces.map(tone).join(', ')})`),
     // It slides off from under the die, spreads and thins as the die goes up.
     shadow: {
       transform: `translate(${px(x + 5 + up * 0.35)}, ${px(y + 7 + up * 0.45)}) scale(${(1 + up / 170).toFixed(3)})`,
@@ -89,7 +184,7 @@ function look({ at: [x, y, z], turn }: Pose): { die: string; shades: string[]; s
 interface Parts {
   stage: HTMLElement
   world: HTMLElement
-  dice: { die: HTMLElement; shades: HTMLElement[]; shadow: HTMLElement; ring: HTMLElement }[]
+  dice: { die: HTMLElement; shades: HTMLElement[]; edges: HTMLElement[]; shadow: HTMLElement; ring: HTMLElement }[]
 }
 function partsOf(stage: HTMLElement): Parts {
   const all = (of: Element, name: string): HTMLElement[] => [...of.querySelectorAll<HTMLElement>(name)]
@@ -101,19 +196,23 @@ function partsOf(stage: HTMLElement): Parts {
     dice: all(stage, '.die').map((die, i) => ({
       die,
       shades: all(die, '.die-shade'),
+      edges: all(die, '.die-edge'),
       shadow: shadows[i]!,
       ring: rings[i]!,
     })),
   }
 }
 
-/** Put one die where a pose has it. `swell` is for a die that scored, as it is pointed out. */
-function place({ dice }: Parts, i: number, pose: Pose, swell = 1): void {
-  const { die, shades, shadow } = dice[i]!
-  const now = look(pose)
+/** Put one die where a pose has it. `swell` is for a die that counts, as it is pointed out. */
+function place({ parts, dice }: Pick<Scene, 'parts' | 'dice'>, i: number, pose: Pose, swell = 1): void {
+  const { die, shades, edges, shadow } = parts.dice[i]!
+  const now = look(pose, dice[i]!.color)
   die.style.transform = swell === 1 ? now.die : `${now.die} scale3d(${swell}, ${swell}, ${swell})`
   shades.forEach((s, f) => {
     s.style.opacity = now.shades[f]!
+  })
+  edges.forEach((e, f) => {
+    e.style.background = now.edges[f]!
   })
   shadow.style.transform = String(now.shadow.transform)
   shadow.style.opacity = String(now.shadow.opacity)
@@ -121,27 +220,23 @@ function place({ dice }: Parts, i: number, pose: Pose, swell = 1): void {
 
 // --- the throw --------------------------------------------------------------------
 
-/** How long a die that scored is pointed out for, once all have landed. */
+/** How long a die that counts is pointed out for, once all have landed. */
 const FLASH = 0.4
-/** Whether a die did anything for the attacker, which is what is pointed out. */
-const scored = (d: DieRoll): boolean => {
-  const { hits, buildings, keys } = tallyOf([d])
-  return hits + buildings + keys > 0
-}
 
 /** What a throw is played on. */
 interface Scene {
   readonly parts: Parts
   readonly tray: Tray
-  readonly dice: readonly DieRoll[]
+  readonly dice: readonly Cube[]
   /** How far off the tray a die is in its place: a chosen one is lifted. */
   readonly lift: (i: number) => number
 }
 
 /** Everything where it is once no die is moving. */
-function rest({ parts, tray, dice, lift }: Scene): void {
+function rest(scene: Scene): void {
+  const { parts, tray, dice, lift } = scene
   dice.forEach((d, i) => {
-    place(parts, i, inPlace(tray, i, d.face, lift(i)))
+    place(scene, i, inPlace(tray, i, d.face, lift(i)))
     parts.dice[i]!.ring.style.opacity = '0'
   })
   parts.stage.style.height = px(trayHeight(tray, tray.depth))
@@ -176,7 +271,7 @@ function play(
   let speed = 0
 
   const draw = (t: number): void => {
-    plan.poses(t).forEach((pose, i) => place(parts, thrown[i]!, pose))
+    plan.poses(t).forEach((pose, i) => place(scene, thrown[i]!, pose))
     const closed = Math.min(1, Math.max(0, (t - plan.still) / (plan.lands - plan.still)))
     parts.stage.style.height = px(tall + (short - tall) * closed * closed * (3 - 2 * closed))
     parts.world.style.setProperty('--deep', px(deep + (tray.depth - deep) * closed * closed * (3 - 2 * closed)))
@@ -207,9 +302,9 @@ function play(
     const after = (t - plan.lands) / FLASH
     if (done) {
       thrown.forEach((i, n) => {
-        if (!scored(dice[i]!)) return
+        if (!dice[i]!.counts) return
         const s = Math.min(1, Math.max(0, after - n * 0.06))
-        place(parts, i, inPlace(tray, i, dice[i]!.face, lift(i)), s < 1 ? 1 + 0.16 * Math.sin(Math.PI * s) : 1)
+        place(scene, i, inPlace(tray, i, dice[i]!.face, lift(i)), s < 1 ? 1 + 0.16 * Math.sin(Math.PI * s) : 1)
         const { ring } = parts.dice[i]!
         ring.style.opacity = s > 0 && s < 1 ? (0.9 * (1 - s)).toFixed(3) : '0'
         ring.style.scale = (0.7 + 0.6 * s).toFixed(3)
@@ -247,18 +342,21 @@ const LIFT = 16
 /** What a tray is drawn for until it is on the page and can be measured. */
 const USUAL_WIDTH = 640
 
-function DiceTray({
+export function DiceTray({
   dice,
   thrown,
   seed,
   picks,
+  scale,
   onLanded,
 }: {
-  dice: readonly DieRoll[]
+  dice: readonly Cube[]
   /** The dice to throw, by their places in the roll. None, and all are in their places. */
   thrown: readonly number[]
   seed: string
-  picks: DicePicks | undefined
+  picks?: DicePicks | undefined
+  /** The size they are drawn at, where it is not for the width of the window to say. */
+  scale?: number | undefined
   onLanded: () => void
 }): JSX.Element {
   const stage = useRef<HTMLDivElement>(null)
@@ -266,7 +364,7 @@ function DiceTray({
   const chosen = useRef<readonly number[]>([])
   chosen.current = picks?.chosen ?? []
   const [width, setWidth] = useState(USUAL_WIDTH)
-  const tray = useMemo(() => trayFor(dice.length, width), [dice.length, width])
+  const tray = useMemo(() => trayFor(dice.length, width, scale), [dice.length, width, scale])
 
   useLayoutEffect(() => {
     const el = stage.current
@@ -304,7 +402,7 @@ function DiceTray({
 
   // Which may not be picked is only shown once they lie there to pick from.
   const locked = (i: number): boolean => thrown.length === 0 && picks !== undefined && !picks.eligible.has(i)
-  const poses = dice.map((d, i) => look(inPlace(tray, i, d.face, picks?.chosen.includes(i) === true ? LIFT : 0)))
+  const poses = dice.map((d, i) => look(inPlace(tray, i, d.face, picks?.chosen.includes(i) === true ? LIFT : 0), d.color))
   const world: CSSProperties = {
     width: tray.span,
     transform: `scale(${tray.scale})`,
@@ -337,15 +435,18 @@ function DiceTray({
               <div
                 key={i}
                 className={`die${locked(i) ? ' locked' : ''}`}
-                style={{ transform: poses[i]!.die, ['--die-face' as string]: DIE_COLOR[d.die] }}
+                style={{ transform: poses[i]!.die, ['--die-face' as string]: d.color }}
               >
                 {CUBE_FACES.map((side, f) => (
                   <span key={side} className={`die-side ${side}`}>
-                    <img src={dieArt(d.die, f + 1)} alt="" />
+                    {d.sides[f]}
                     <span className="die-shade" style={{ opacity: poses[i]!.shades[f] }} />
                   </span>
                 ))}
-                {/* The sides have round corners, and this is what is seen through them. */}
+                {FACETS.map(({ style }, f) => (
+                  <span key={f} className="die-edge" style={{ ...style, background: poses[i]!.edges[f] }} />
+                ))}
+                {/* A browser softens the edge of each piece, and this is what is behind where they meet. */}
                 {CUBE_FACES.map((side) => (
                   <span key={side} className={`die-core ${side}`} />
                 ))}
@@ -398,6 +499,10 @@ function DiceTray({
  * animation the first pass was starting.
  */
 const watched = new Set<string>()
+/** Whether a roll is still to be thrown on this screen. */
+export const toThrow = (seed: string, thrown: readonly number[]): boolean =>
+  thrown.length > 0 && !watched.has(seed) && !lessMotion()
+export const seenLanding = (seed: string): void => void watched.add(seed)
 
 /** Whether the device asks for less motion, and the dice are not to be thrown. */
 const lessMotion = (): boolean =>
@@ -420,20 +525,35 @@ export function useRoll(
    * nothing to wait for either — reporting `rolling` here would hide the assignment behind an
    * animation that never arrives.
    */
-  const dice = lastRoll?.dice ?? []
-  const seed = `${at.entry}|${dice.map((d) => `${d.die}${d.face}`).join(',')}`
+  const dice = useMemo(() => (lastRoll?.dice ?? []).map(battleCube), [lastRoll?.dice])
+  return useThrow(dice, at, { picks })
+}
+
+/** The same, of any dice. */
+export function useThrow(
+  dice: readonly Cube[],
+  { entry, thrown }: RolledAt,
+  {
+    picks,
+    scale,
+    onLanded,
+  }: { picks?: DicePicks | undefined; scale?: number; onLanded?: (() => void) | undefined } = {},
+): { rolling: boolean; landed: boolean; row: JSX.Element | null } {
+  const seed = seedOf(entry, dice)
   const [landed, setLanded] = useState<string>()
-  const rolling = dice.length > 0 && at.thrown.length > 0 && !watched.has(seed) && !lessMotion()
+  const rolling = dice.length > 0 && toThrow(seed, thrown)
   const row =
     dice.length === 0 ? null : (
       <DiceTray
         dice={dice}
-        thrown={rolling ? at.thrown : []}
+        thrown={rolling ? thrown : []}
         seed={seed}
         picks={picks}
+        scale={scale}
         onLanded={() => {
-          watched.add(seed)
+          seenLanding(seed)
           setLanded(seed)
+          onLanded?.()
         }}
       />
     )

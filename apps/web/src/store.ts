@@ -48,6 +48,7 @@ import type { TakenBack } from './multiplayer/take-backs.js'
 import type { GameLink, Seen } from './multiplayer/link.js'
 import { actionKey } from './bot-decision.js'
 import { THROW_LIMIT_MS, rolledAt } from './dice-throw.js'
+import { stopThrowMs } from './event-dice.js'
 import type { BotReply, BotRequest } from './bot-decision.js'
 import { isShown, isTold, moveOf, takenBy } from './move-events.js'
 import type { Move, MoveEvent } from './move-events.js'
@@ -825,7 +826,10 @@ class GameStore {
   private botPace(): number {
     const c = this.result?.continue
     const still = c?.kind === 'ask' && (isOwnAffair(c.actions) || c.actions.some((a) => a.type.startsWith('resources/arrange-')))
-    return still ? 0 : this.diceThrown() ? THROW_LIMIT_MS : BOT_PACE
+    if (still) return 0
+    if (this.diceThrown()) return THROW_LIMIT_MS
+    // A table of bots goes on from an event's stops by itself, and not with the dice in the air.
+    return this.result === null ? BOT_PACE : Math.max(BOT_PACE, stopThrowMs(this.result.state, this.result.continue))
   }
 
   /** Whether the last action rolled dice, still in the air when a bot's next is usually due. */

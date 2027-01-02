@@ -27,6 +27,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { Battle, faceWords, rerollOf } from '../src/components/Battle.js'
+import { CUT } from '../src/components/Dice3D.js'
 import { DIE, THROW_LIMIT_MS } from '../src/dice-throw.js'
 import type { SeatView } from '../src/multiplayer/seat.js'
 import { gameRegistry } from '../src/registry.js'
@@ -367,10 +368,14 @@ describe('the styles the throw is worked out for', () => {
   }
 
   it('draw a die the size it is thrown at', () => {
-    const side = rule('.die-side,\n.die-core')
-    expect(side).toContain(`width: ${DIE}px`)
-    expect(side).toContain(`height: ${DIE}px`)
+    const side = rule('.die-side')
+    expect(side).toContain(`width: ${DIE - 2 * CUT}px`)
+    expect(side).toContain(`height: ${DIE - 2 * CUT}px`)
     expect(side).toContain(`translateZ(${DIE / 2}px)`)
+    // The picture is of the whole side, edges and all.
+    const art = rule('.die-side img,\n.die-side svg')
+    expect(art).toContain(`inset: -${CUT}px`)
+    expect(art).toContain(`width: ${DIE}px`)
   })
 
   it('let the dice fly to the edges of the window, at its own padding', () => {
