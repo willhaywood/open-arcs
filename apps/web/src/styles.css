@@ -7630,6 +7630,14 @@ button.pb-mini-tally:is(:hover, :focus-visible, [aria-expanded='true']) b {
 .sm-standing {
   color: var(--text);
 }
+/* A player with nothing more to offer, whom the floor passes over. */
+.sm-out {
+  padding: 1px 6px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 11px;
+  color: var(--muted);
+}
 .sm-favors {
   flex-wrap: wrap;
 }

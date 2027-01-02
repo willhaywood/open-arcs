@@ -71,7 +71,8 @@ describe('whole games with a Pathfinder in Act III', () => {
             of(/^campaign\/summit-(pass|propose|drop)$/, 0.7),
             of(/^action\/take$/, 0.4).filter((a) => a['action'] === 'Secure' || a['action'] === 'Influence'),
           ].find((some) => some.length > 0)
-          const choices = actions.filter((a) => a.type !== 'turn/prelude-discard')
+          // Nobody leaves a Summit for good, which keeps these the games whose events it counts.
+          const choices = actions.filter((a) => a.type !== 'turn/prelude-discard' && a.type !== 'campaign/summit-done')
           const real = choices.filter((a) => !ESCAPEY.test(a.type))
           const answer = any(steered ?? (real.length > 0 && random() < 0.8 ? real : choices.length > 0 ? choices : actions))
           const before = r.state

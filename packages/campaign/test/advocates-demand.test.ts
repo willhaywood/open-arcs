@@ -684,7 +684,9 @@ describe('whole games with an Advocate kept', () => {
   const ESCAPEY = /skip|cancel|back|pass|turn\/end/
 
   /** A random player who keeps a fate they completed, secures, and calls Summits to force and deal in Guild cards. */
-  function player(actions: readonly Action[], random: () => number): Action {
+  function player(offers: readonly Action[], random: () => number): Action {
+    // Nobody leaves a Summit for good, as the more deals there are the more consents are asked.
+    const actions = offers.filter((a) => a.type !== 'campaign/summit-done')
     const any = (from: readonly Action[]): Action => from[Math.floor(random() * from.length)]!
     const first = (type: string): Action | undefined => actions.find((a) => a.type === type)
     const done = first('resources/arrange-done')

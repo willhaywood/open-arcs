@@ -12,7 +12,9 @@
  *     Reconcile with the Outraged.
  *   - **The floor** — a rival to deal with, or a pass. The Magnate may also export there, and
  *     choose the three resources to discard. With the kept Peacekeeper's Peace Accords in play,
- *     any player may Broker Peace there.
+ *     any player may Broker Peace there. Or say that they are done, and pass for the rest of it.
+ *   - **Before the floor** reaches a player in a joined game, whether they are done or wait for it.
+ *     They have that until they answer, and then watch what the others do.
  *   - **Broker Peace**: a cluster and the players who control its systems, each to ask or to return
  *     a Favor to; and for one asked, the same table and their answer.
  *   - **The deal** — a sheet with a side for each player: what is in it so far, each action with
@@ -127,6 +129,7 @@ function favorsHeld(state: GameState, holder: FactionId): [string, number][] {
  * Favors they hold.
  */
 function Table({ state }: { state: GameState }): JSX.Element {
+  const done = campaignState(state).summit?.done ?? []
   return (
     <div className="sm-table">
       {state.factions.map((f) => {
@@ -142,6 +145,7 @@ function Table({ state }: { state: GameState }): JSX.Element {
                 <Who faction={f} />
                 {face !== undefined ? <span className="sm-fate">{face.name}</span> : null}
                 <span className="sm-standing">{standing(state, f)}</span>
+                {done.includes(f) ? <span className="sm-out">Done</span> : null}
               </div>
               <div className="sm-favors" title="Rivals' agents this player holds, to spend or hand on at a Summit">
                 {held.length === 0 ? (
@@ -540,6 +544,9 @@ export function SummitBody({ state, cont }: { state: GameState; cont: Ask }): JS
   const pardons = all(PARDON)
   const deals = all('campaign/summit-deal')
   const pass = one('campaign/summit-pass')
+  // Nothing more to offer, and before the floor comes, waiting for it instead.
+  const done = one('campaign/summit-done')
+  const stay = one('campaign/summit-stay')
   // The Magnate's export: the way in at the floor, or the next resource to discard.
   const exports = all('campaign/summit-export')
   const exportIn = exports.find((a) => (a['picked'] as readonly string[]).length === 0)
@@ -559,7 +566,8 @@ export function SummitBody({ state, cont }: { state: GameState; cont: Ask }): JS
   const drop = one('campaign/summit-drop')
   const propose = one('campaign/summit-propose')
   const accept = one('campaign/summit-accept')
-  const refuse = one('campaign/summit-refuse')
+  const refuse = cont.actions.find((a) => a.type === 'campaign/summit-refuse' && a['rejoin'] !== true)
+  const rejoin = cont.actions.find((a) => a.type === 'campaign/summit-refuse' && a['rejoin'] === true)
   // A consent the deal needs, and one a forced action does.
   const consent = one('campaign/summit-consent')
   const withhold = one('campaign/summit-withhold')
@@ -587,6 +595,8 @@ export function SummitBody({ state, cont }: { state: GameState; cont: Ask }): JS
     brokerDrop,
     ...answers,
     pass,
+    done,
+    stay,
     ...adds,
     ...brings,
     ...leaves,
@@ -595,6 +605,7 @@ export function SummitBody({ state, cont }: { state: GameState; cont: Ask }): JS
     propose,
     accept,
     refuse,
+    rejoin,
     consent,
     withhold,
     allow,
@@ -605,8 +616,13 @@ export function SummitBody({ state, cont }: { state: GameState; cont: Ask }): JS
   const others = cont.actions.filter((a) => !drawn.has(a))
 
   // The commit of whichever view this is. At most one is ever offered.
-  const commit = call ?? negotiate ?? propose ?? accept ?? consent ?? allow ?? agree
+  const commit = call ?? negotiate ?? propose ?? accept ?? consent ?? allow ?? agree ?? stay
   const seats = state.factions.length
+  // The players the floor came from, `quiet` of them, and everyone who is done wherever they sit.
+  const since = (f: FactionId): number => (state.factions.indexOf(cont.faction) - state.factions.indexOf(f) + seats) % seats
+  const passed = state.factions.filter(
+    (f) => f !== cont.faction && (summit?.done?.includes(f) || since(f) <= (summit?.quiet ?? 0)),
+  ).length
 
   return (
     <>
@@ -657,8 +673,11 @@ export function SummitBody({ state, cont }: { state: GameState; cont: Ask }): JS
       {pass !== undefined && summit !== undefined ? (
         <p className="sm-note">
           The Summit ends when all {seats} players pass in a row.
-          {summit.quiet > 0 ? ` ${summit.quiet} of ${seats} have passed.` : ''}
+          {passed > 0 ? ` ${passed} of ${seats} have passed.` : ''}
         </p>
+      ) : null}
+      {stay !== undefined ? (
+        <p className="sm-note">Done passes for the rest of this Summit. You can still be offered deals.</p>
       ) : null}
       {deals.length > 0 ? (
         <div className="sm-options">
@@ -764,9 +783,14 @@ export function SummitBody({ state, cont }: { state: GameState; cont: Ask }): JS
             {String(a['label'] ?? 'Cancel')}
           </button>
         ))}
-        {[drop, refuse, withhold, forbid, brokerDrop, disagree, pass].map((a) =>
+        {[drop, refuse, rejoin, withhold, forbid, brokerDrop, disagree, pass, done].map((a) =>
           a === undefined ? null : (
-            <button key={a.type} className="da-ghost" onClick={() => store.apply(a)}>
+            <button
+              key={`${a.type}${a === rejoin ? '-rejoin' : ''}`}
+              className="da-ghost"
+              title={a === done ? 'Pass for the rest of this Summit. You can still be offered deals' : undefined}
+              onClick={() => store.apply(a)}
+            >
               {String(a['label'] ?? a.type)}
             </button>
           ),

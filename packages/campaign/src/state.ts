@@ -7,6 +7,7 @@
 
 import type {
   Ambition,
+  Ask,
   ColorId,
   Continue,
   DieRoll,
@@ -334,6 +335,12 @@ export interface Summit {
    * Caretaker's objective reads it (`librarians.ts`). Undefined until one is given.
    */
   readonly lores?: readonly string[]
+  /** Who has nothing more to offer. The floor passes them over, and counts them as passing. */
+  readonly done?: readonly FactionId[]
+  /** Who has had the floor in the Negotiations, or has said whether they wait for it. */
+  readonly heard?: readonly FactionId[]
+  /** The question of the Negotiations being asked, put again as others say if they are done. */
+  readonly asking?: Ask
 }
 
 export interface CampaignState {

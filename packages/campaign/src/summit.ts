@@ -23,6 +23,12 @@
  * either way between its players, taken in order when it is accepted: the rulebook's Multipart
  * Negotiation.
  *
+ * **Who is done.** A player with nothing to offer may say so, at the floor or before it reaches them,
+ * and then passes for the rest of the Summit. They still answer what is put to them, and one who
+ * refuses a deal may come back in to offer their own. So that nobody waits for the floor only to
+ * pass, everyone it has not reached is asked at once, whatever else is being asked (`put`). Where one
+ * question is taken at a time, the floor finds them in their turn as it always did.
+ *
  * "You may agree with any players", so a deal may have more than two. The one drawing it up brings
  * the others in, and its actions are between any two of them. Each rival with a part in it is asked
  * in turn order (`partiesTo`), and it is carried out once all have accepted. One refusal ends it.
@@ -108,7 +114,7 @@ import {
   slotsOf,
   withArticle,
 } from '@arcs/engine'
-import type { Action, ColorId, FactionId, FigureId, GameState, Resource, RuleResult, SystemId } from '@arcs/engine'
+import type { Action, Ask, ColorId, FactionId, FigureId, GameState, Resource, RuleResult, SystemId } from '@arcs/engine'
 
 import { advocateOf, guildsNegotiated } from './advocates-demand.js'
 import { golemRaidCost, golemRoom, golemSeen, golemsHeld, isAwake } from './caretaker.js'
@@ -715,10 +721,35 @@ function noteLore(state: GameState, item: SummitItem & { readonly kind: 'lore' }
   return advance(noted, item.to, loreGiftAdvance(state, item, returned), `${courtCard(item.card).name} from ${item.from}`)
 }
 
-/** The player the floor passes to after `faction`, in seating order. */
-function nextAfter(state: GameState, faction: FactionId): FactionId {
-  const seats = state.factions
-  return seats[(seats.indexOf(faction) + 1) % seats.length] ?? faction
+/** Everyone after `faction`, in seating order: whom the floor goes to before it is theirs again. */
+function othersAfter(state: GameState, faction: FactionId): readonly FactionId[] {
+  const at = state.factions.indexOf(faction)
+  return [...state.factions.slice(at + 1), ...state.factions.slice(0, at)]
+}
+
+/**
+ * The floor after `faction`'s, `quiet` players having passed in a row up to them. A player who is
+ * done is passed over and counted. Undefined once everyone has passed, which ends the Summit.
+ */
+function floorAfter(state: GameState, faction: FactionId, quiet: number): { next: FactionId; quiet: number } | undefined {
+  const { done = [] } = summitOf(state)
+  const others = othersAfter(state, faction)
+  const over = others.findIndex((f) => !done.includes(f))
+  // Everyone else is done, so it is `faction`'s again, unless they have passed too.
+  const passed = quiet + (over < 0 ? others.length : over)
+  return passed >= state.factions.length ? undefined : { next: others[over] ?? faction, quiet: passed }
+}
+
+/**
+ * Put a question of the Negotiations, and with it ask everyone who has not had the floor yet whether
+ * they have anything to offer. It is kept (`Summit.asking`) to be put again as each of them answers.
+ */
+function put(state: GameState, asking: Ask, then: Action): RuleResult {
+  const { heard = [] } = summitOf(state)
+  const early = othersAfter(state, asking.faction)
+    .filter((f) => !heard.includes(f))
+    .map((f) => C.ask(f, [Done(f, then), { type: 'campaign/summit-stay', faction: f, then, label: 'Stay in' }], 'The Summit: anything to offer?'))
+  return { state: withSummit(state, { asking }), continue: C.askAll([asking, ...early]) }
 }
 
 // --- the action constructors ---------------------------------------------------------------
@@ -726,6 +757,8 @@ function nextAfter(state: GameState, faction: FactionId): FactionId {
 const Order = (faction: FactionId, then: Action): Action => ({ type: 'campaign/summit-order', faction, then })
 const Floor = (faction: FactionId, then: Action): Action => ({ type: 'campaign/summit-floor', faction, then })
 const Compose = (faction: FactionId, then: Action): Action => ({ type: 'campaign/summit-compose', faction, then })
+/** The same at the floor and before it, so that one said as the floor arrives still counts. */
+const Done = (faction: FactionId, then: Action): Action => ({ type: 'campaign/summit-done', faction, then, label: "I'm done" })
 const Settle = (factions: readonly FactionId[], then: Action): Action => ({
   type: 'campaign/summit-settle',
   factions,
@@ -1156,14 +1189,16 @@ export function performFloor(state: GameState, action: Action): RuleResult {
   const exports: Action[] = mayExport(state, faction)
     ? [{ type: 'campaign/summit-export', faction, picked: [], then, label: `Export ${EXPORTED} resources to the Galactic Core` }]
     : []
-  return {
-    state,
-    continue: C.ask(
+  const { heard = [] } = summitOf(state)
+  return put(
+    withSummit(state, { heard: [...new Set([...heard, faction])] }),
+    C.ask(
       faction,
-      [...deals, ...brokers, ...exports, { type: 'campaign/summit-pass', faction, then, label: 'Pass' }],
+      [...deals, ...brokers, ...exports, { type: 'campaign/summit-pass', faction, then, label: 'Pass' }, Done(faction, then)],
       'The Summit: you have the floor',
     ),
-  }
+    then,
+  )
 }
 
 /**
@@ -1219,14 +1254,15 @@ export function performExport(state: GameState, action: Action): RuleResult {
       }),
     )
     const chosen = picked.length === 0 ? '' : ` (chosen: ${picked.join(', ')})`
-    return {
+    return put(
       state,
-      continue: C.ask(
+      C.ask(
         faction,
         [...options, { type: 'action/skip', faction, then: Floor(faction, then), label: 'Back' }],
         `Export to the Galactic Core: choose ${EXPORTED - picked.length} more resource${EXPORTED - picked.length === 1 ? '' : 's'} to discard${chosen}`,
       ),
-    }
+      then,
+    )
   }
 
   let resources = state.resources
@@ -1266,11 +1302,16 @@ function brokeringOf(state: GameState, action: Action, faction: FactionId): Brok
   return { faction, cluster, agreed, bought, refused, then: action['then'] as Action }
 }
 
-/** A Negotiation is over, whatever came of it: the floor moves on, and nobody has passed. */
-const floorMovesOn = (state: GameState, faction: FactionId, then: Action): RuleResult => ({
-  state: withSummit(state, { quiet: 0 }),
-  continue: C.then(Floor(nextAfter(state, faction), then)),
-})
+/** A Negotiation of `faction`'s is over, whatever came of it: the floor moves on, and nobody has passed. */
+function floorMovesOn(state: GameState, faction: FactionId, then: Action, parties: readonly FactionId[] = []): RuleResult {
+  // Whoever negotiates is not done, so there is always a floor after theirs.
+  const { next, quiet } = floorAfter(state, faction, 0)!
+  const onward = Floor(next, then)
+  return {
+    state: withSummit(state, { deal: undefined, quiet }),
+    continue: C.then(parties.length === 0 ? onward : Settle(parties, onward)),
+  }
+}
 
 /**
  * "Broker Peace: flip a Ceasefire token from War to Peace, with the consent of players who control
@@ -1308,14 +1349,15 @@ export function performBroker(state: GameState, action: Action): RuleResult {
     return asked ? floorMovesOn(failed, faction, then) : { state: failed, continue: C.then(Floor(faction, then)) }
   }
   const has = controlledIn(state, willing, cluster)
-  return {
+  return put(
     state,
-    continue: C.ask(
+    C.ask(
       faction,
       [...options, { type: 'campaign/summit-broker-drop', faction, cluster, asked, then, label: asked ? 'Give up' : 'Back' }],
       `Broker Peace in cluster ${cluster}: it takes the consent of players who control ${TO_BROKER} of its systems, and you have ${has}`,
     ),
-  }
+    then,
+  )
 }
 
 /** One of the others who control a system there, asked. */
@@ -1327,9 +1369,9 @@ export function performBrokerAsk(state: GameState, action: Action): RuleResult {
     throw new Error(`${faction} cannot ask ${rival} to agree to Peace in cluster ${cluster}`)
   }
   const answer = { faction: rival, broker: faction, cluster, agreed, bought, refused, then }
-  return {
-    state: said(state, `${faction} asked ${rival} to agree to Peace in cluster ${cluster}`),
-    continue: C.ask(
+  return put(
+    said(state, `${faction} asked ${rival} to agree to Peace in cluster ${cluster}`),
+    C.ask(
       rival,
       [
         { type: 'campaign/summit-broker-answer', ...answer, consents: true, label: 'Consent' },
@@ -1337,7 +1379,8 @@ export function performBrokerAsk(state: GameState, action: Action): RuleResult {
       ],
       `The Summit: ${faction} would broker Peace in cluster ${cluster}, and asks for your consent`,
     ),
-  }
+    then,
+  )
 }
 
 /** And their answer, by which the broker goes on. */
@@ -1368,11 +1411,44 @@ export function performBrokerDrop(state: GameState, action: Action): RuleResult 
 export function performPass(state: GameState, action: Action): RuleResult {
   const faction = action['faction'] as FactionId
   const then = action['then'] as Action
-  const quiet = summitOf(state).quiet + 1
-  if (quiet >= state.factions.length) {
+  const floor = floorAfter(state, faction, summitOf(state).quiet + 1)
+  if (floor === undefined) {
     return { state: withCampaignState(said(state, 'The Summit ended'), { summit: undefined }), continue: C.then(then) }
   }
-  return { state: withSummit(state, { quiet }), continue: C.then(Floor(nextAfter(state, faction), then)) }
+  return { state: withSummit(state, { quiet: floor.quiet }), continue: C.then(Floor(floor.next, then)) }
+}
+
+/**
+ * The question being asked as `faction` says something of their own, checked to be one they may
+ * answer: `early` with another player's, before the floor has reached them.
+ */
+function askedWith(state: GameState, faction: FactionId): { asking: Ask; early: boolean } {
+  const { asking, heard = [] } = summitOf(state)
+  if (asking === undefined) throw new Error('the Negotiations have not opened')
+  return { asking, early: asking.faction !== faction && !heard.includes(faction) }
+}
+
+/** A player has nothing more to offer, and passes for the rest of the Summit: now, if it is their floor. */
+export function performDone(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const { asking, early } = askedWith(state, faction)
+  if (!early && !(asking.faction === faction && asking.actions.some((a) => a.type === action.type))) {
+    throw new Error(`${faction} is not asked whether they are done`)
+  }
+  const { done = [], heard = [] } = summitOf(state)
+  const next = withSummit(said(state, `${faction} is done with the Summit`), {
+    done: [...done, faction],
+    heard: [...new Set([...heard, faction])],
+  })
+  return early ? put(next, asking, action['then'] as Action) : performPass(next, action)
+}
+
+/** A player whom the floor has yet to reach waits for it. */
+export function performStay(state: GameState, action: Action): RuleResult {
+  const faction = action['faction'] as FactionId
+  const { asking, early } = askedWith(state, faction)
+  if (!early) throw new Error(`${faction} is not asked whether they stay in`)
+  return put(withSummit(state, { heard: [...(summitOf(state).heard ?? []), faction] }), asking, action['then'] as Action)
 }
 
 export function performDeal(state: GameState, action: Action): RuleResult {
@@ -1429,7 +1505,7 @@ export function performCompose(state: GameState, action: Action): RuleResult {
   }
   options.push({ type: 'campaign/summit-drop', faction, then, label: 'Offer nothing' })
   const short = reached.owed.length === 0 ? '' : `. It can be offered once ${owedWords(reached.owed)} back in supply`
-  return { state, continue: C.ask(faction, options, `The Summit: a deal with ${list(deal.with)}${short}`) }
+  return put(state, C.ask(faction, options, `The Summit: a deal with ${list(deal.with)}${short}`), then)
 }
 
 /** "You may agree with any players": another is brought into the deal being drawn up. */
@@ -1521,21 +1597,27 @@ function askNext(state: GameState, deal: Deal, waiting: readonly FactionId[], th
   const parties = partiesTo(state, deal)
   const next = withSummit(state, { deal: { ...deal, waiting } })
   if (parties.includes(faction)) {
-    return {
-      state: next,
-      continue: C.ask(
+    // A player who wants a deal different refuses it and offers their own, so one who is done may.
+    const back: Action[] = (summitOf(state).done ?? []).includes(faction)
+      ? [{ type: 'campaign/summit-refuse', faction, rejoin: true, then, label: 'Refuse it and rejoin' }]
+      : []
+    return put(
+      next,
+      C.ask(
         faction,
         [
           { type: 'campaign/summit-accept', faction, then, label: 'Accept the deal' },
           { type: 'campaign/summit-refuse', faction, then, label: 'Refuse it' },
+          ...back,
         ],
         `The Summit: ${deal.by} offers ${list(['you', ...parties.filter((f) => f !== faction)])} a deal`,
       ),
-    }
+      then,
+    )
   }
-  return {
-    state: next,
-    continue: C.ask(
+  return put(
+    next,
+    C.ask(
       faction,
       [
         { type: 'campaign/summit-consent', faction, then, label: 'Consent to the deal' },
@@ -1543,7 +1625,8 @@ function askNext(state: GameState, deal: Deal, waiting: readonly FactionId[], th
       ],
       `The Summit: ${list([deal.by, ...parties])} have a deal that needs your consent`,
     ),
-  }
+    then,
+  )
 }
 
 /** The deal on the table, checked to be waiting for `faction`'s consent, who is no party to it. */
@@ -1568,8 +1651,7 @@ export function performWithhold(state: GameState, action: Action): RuleResult {
   const faction = action['faction'] as FactionId
   const deal = dealWaitingOn(state, faction)
   const refused = said(state, `${faction} refused their consent to ${deal.by}'s deal with ${list(partiesTo(state, deal))}`)
-  const next = withSummit(refused, { deal: undefined, quiet: 0 })
-  return { state: next, continue: C.then(Floor(nextAfter(next, deal.by), action['then'] as Action)) }
+  return floorMovesOn(refused, deal.by, action['then'] as Action)
 }
 
 /**
@@ -1585,16 +1667,21 @@ function carryOutDeal(state: GameState, deal: Deal, then: Action): RuleResult {
   }
   if (reached.owed.length > 0) throw new Error('the deal can no longer be carried out: a piece is still owed')
   const settled = reached.moved === undefined ? reached.state : afterLore(reached.state)
-  const next = withSummit(settled, { deal: undefined, quiet: 0 })
-  return { state: next, continue: C.then(Settle([deal.by, ...partiesTo(state, deal)], Floor(nextAfter(next, deal.by), then))) }
+  return floorMovesOn(settled, deal.by, then, [deal.by, ...partiesTo(state, deal)])
 }
 
-/** A rival refuses it, which ends it for them all. */
+/** A rival refuses it, which ends it for them all. One who was done may come back in with that. */
 export function performRefuse(state: GameState, action: Action): RuleResult {
   const faction = action['faction'] as FactionId
   const deal = dealPutTo(state, faction)
-  const next = withSummit(said(state, `${faction} refused ${deal.by}'s deal`), { deal: undefined, quiet: 0 })
-  return { state: next, continue: C.then(Floor(nextAfter(next, deal.by), action['then'] as Action)) }
+  const refused = said(state, `${faction} refused ${deal.by}'s deal`)
+  const next =
+    action['rejoin'] === true
+      ? withSummit(said(refused, `${faction} is back in the Summit`), {
+          done: (summitOf(state).done ?? []).filter((f) => f !== faction),
+        })
+      : refused
+  return floorMovesOn(next, deal.by, action['then'] as Action)
 }
 
 /**

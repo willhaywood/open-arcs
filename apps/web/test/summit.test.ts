@@ -189,6 +189,42 @@ describe('the Summit dialog', () => {
     expect(text(drawn(blue))).toContain('Offer yellow a deal')
   })
 
+  it('asks each player the floor has not reached if they are done, and tags those who are', () => {
+    const { floor } = views()
+    /** What `f` is asked beside the floor, as their own page has it. */
+    const own = (r: RuleResult, f: FactionId): RuleResult => ({ ...r, continue: viewFor(r.continue, { kind: 'seat', faction: f }) })
+    const early = own(floor, 'blue')
+    for (const only of ask(early).actions) {
+      expect(surfaceFor({ ...ask(early), actions: [only] })).toBe('summit')
+    }
+    const html = drawn(early)
+    expect(html).toContain('>Stay in</button>')
+    expect(html).toContain(">I&#x27;m done</button>")
+    expect(text(html)).toContain('Done passes for the rest of this Summit. You can still be offered deals.')
+    expect(text(html)).not.toContain('The Summit ends when')
+    expect(buttons(html)).toBe(ask(early).actions.length)
+    expect(html).not.toContain('class="sm-out"')
+
+    const done = choose(early, "I'm done")
+    expect(drawn(done).match(/class="sm-out">Done</g)).toHaveLength(1)
+    expect(text(drawn(done))).toMatch(/blue [^]*? Done/)
+    // It counts as a pass from then on, and once only when the floor has gone over them.
+    expect(text(drawn(done))).toContain('1 of 4 have passed.')
+    const onward = choose(done, 'Pass')
+    expect(ask(onward).faction).toBe('white')
+    expect(text(drawn(onward))).toContain('2 of 4 have passed.')
+    // At their own floor it is beside the pass.
+    expect(drawn(floor)).toMatch(/>Pass<\/button><button[^>]*>I&#x27;m done<\/button>/)
+  })
+
+  it('lets one who is done refuse a deal and rejoin', () => {
+    const { floor } = views()
+    const done = choose({ ...floor, continue: viewFor(floor.continue, { kind: 'seat', faction: 'blue' }) }, "I'm done")
+    const put = choose(choose(choose(done, 'Offer blue a deal'), 'yellow promises blue a Favor'), 'Offer the deal to blue')
+    const html = drawn(put)
+    for (const label of ['Accept the deal', 'Refuse it', 'Refuse it and rejoin']) expect(html.split(`>${label}</button>`)).toHaveLength(2)
+  })
+
   it('draws a deal as a side for each player, and gives the rival the same sheet to answer', () => {
     const { empty, drafted, answer } = views()
     const blank = text(drawn(empty))
@@ -349,13 +385,14 @@ describe('the Summit dialog', () => {
   it('is open to the whole table, and answered only by the player asked', () => {
     for (const r of Object.values(views())) {
       const cont = r.continue
-      const asked = ask(r).faction
+      const { also = [], ...first } = ask(r)
       for (const f of SEATS) {
-        // Everyone sees the same dialog, options and all.
-        expect(viewFor(cont, { kind: 'seat', faction: f })).toBe(cont)
-        expect(canAct(cont, { kind: 'seat', faction: f })).toBe(f === asked)
+        // Everyone sees the same dialog, options and all, once they have answered what they are asked.
+        const own = also.find((a) => a.faction === f)
+        expect(viewFor(cont, { kind: 'seat', faction: f })).toEqual(own ?? first)
+        expect(canAct(cont, { kind: 'seat', faction: f })).toBe(f === first.faction || own !== undefined)
       }
-      expect(viewFor(cont, { kind: 'spectator' })).toBe(cont)
+      expect(viewFor(cont, { kind: 'spectator' })).toEqual(first)
       expect(canAct(cont, { kind: 'spectator' })).toBe(false)
     }
   })

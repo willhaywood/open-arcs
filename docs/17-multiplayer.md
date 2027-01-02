@@ -846,6 +846,11 @@ the list goes on working with the other. A take-back calls off every message tha
 the next move starts them again. Nobody is told that a game was made, since that is not a move: the
 first messages go out with the first answer.
 
+**A Summit** asks this way too: everyone the floor has not reached is asked whether they have
+anything to offer ([23](23-campaign-separate-mode.md) section 61). That question stays beside
+whatever the first player is asked, so a deal being drawn up is not lost as others answer: the page
+keeps the ask it is showing while only another player's part has changed.
+
 Tests: `apps/web/test/at-once.test.ts` plays the choices through the store against the real server
 code; `fate-draw.test.ts` and `choose-fate.test.ts` in the campaign have the order and the lock; the
 server's `contract.ts` and `cloudflare.test.ts` have who is told. On 2027-01-02 a four-player game

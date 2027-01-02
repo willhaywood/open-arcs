@@ -4295,3 +4295,52 @@ rival who wants it different refuses it and offers their own.
 - In the browser, with real clicks: a third player brought in, an exchange round three drawn up,
   offered, accepted by each and carried out; the sheet at 1440x900, 1280x720, 1024x768 and phone
   size, with long player names too.
+
+## 61. Done with a Summit
+
+Players of joined games asked to wait less where several could act at once. A Summit waits the most.
+The floor goes round until everyone has passed in a row, so even one that nobody wants needs an
+answer from each player in turn.
+
+**The source.** The campaign rulebook (p17) has everyone negotiate freely. Once nobody is, the
+caller asks for more and counts down from five, and the Summit ends if nobody starts. It has no
+floor and no order of passing: those are this game's way of asking (section 16). Asking everyone at
+once whether they have anything to offer is closer to it.
+
+**As built** (`summit.ts`).
+
+- **"I'm done"** is beside the Pass at the floor. It passes now and for the rest of the Summit: the
+  floor goes over a player who is done and counts them as having passed. The Summit still ends when
+  everyone has passed in a row.
+- **Before the floor reaches them**, the others are asked whether they are done or stay in, all at
+  once (`Ask.also`, [17](17-multiplayer.md) section 7d). They are asked from the moment
+  the Negotiations open until they answer or have the floor, whatever else is being asked. So a
+  Summit nobody wants has one wait, and not one for each player.
+- **A player who is done still answers** what is put to them: a deal, a consent, or peace in their
+  systems. They still make room for what they are given.
+- **They may come back.** A deal offered to them can be refused outright, or refused and rejoined
+  with. A rival who wants a deal different refuses it and offers their own (section 60), and one who
+  is done could not otherwise.
+- On one screen nobody is asked early, as questions are taken one at a time. The bots pass as they
+  did.
+
+**What it saves.** Counting each change of the player asked, with each player saying they are done
+as soon as they have no more deals to offer: 13 Summits in saved games played by people go from 53
+waits to 28, ten of them having no deal at all. In 2,294 Summits of random play, which deals far
+more, it is a third fewer. Offered at the floor alone, it saved a tenth, and nothing where there
+was no deal.
+
+**No rules version is taken.** It adds an option at the floor and one to a question already asked,
+and the early question is beside the first and never instead of it. Every journal replays as it
+did, and a game in progress has it once its players reload.
+
+**On screen.** A player who is done has a tag in the table of players. Saying so, and coming back,
+is a line in the log.
+
+**Left as it was.** A player drawing up a deal keeps it as others answer, but cannot use Undo past
+another player's answer, as anywhere. Each action in the deal still has its own way out.
+
+**Checks.** `summit.test.ts` in the campaign: who is asked and when, whom the floor passes over, the
+way back, what is refused, and 180 Summits with the answers in any order. In the web app,
+`summit.test.ts` for the dialog and `at-once.test.ts` for a joined game: two answers at the same
+moment, a deal kept as another answers, the floor arriving as a player says so, and who is told.
