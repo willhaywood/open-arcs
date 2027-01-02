@@ -13,6 +13,7 @@ import { Attribution } from './components/Attribution.js'
 import { Battle } from './components/Battle.js'
 import { ChapterInterlude } from './components/ChapterInterlude.js'
 import { Choosing } from './components/Choosing.js'
+import { useEventDice } from './components/EventDice.js'
 import { EventStop } from './components/EventStop.js'
 import { GameOverScreen } from './components/GameOverScreen.js'
 import { Board } from './components/Board.js'
@@ -97,6 +98,9 @@ export function App(): JSX.Element {
     drawn.current = { cont: same ? last.cont : next, among: asksOf(game.continue).length > 1 }
     return drawn.current.cont
   }, [game, beat, seatView.kind, seat, names])
+  // Campaign: the dice at an event's stop, which are thrown over the map or in the panel. Not in a
+  // replay, nor under the end of a chapter.
+  const dice = useEventDice(replay === null && store.interlude === null ? result?.state : undefined, cont)
   const fileInput = useRef<HTMLInputElement>(null)
   /*
    * The log drawer. Local state, deliberately: nothing else reads it, and it must not entangle
@@ -415,10 +419,12 @@ export function App(): JSX.Element {
               * watcher gets the board at full strength and simply cannot move anything on it.
               */}
             <Watching canAct={acting}>
-              <Board state={state} cont={cont} hintSlot={hintSlot} forecast={marked} />
+              <Board state={state} cont={cont} hintSlot={hintSlot} forecast={marked} marks={dice.marks} />
             </Watching>
             {/* On a phone, what a watcher moves the map by and taps to look at a system (`map-touch.ts`). */}
             {acting ? null : <div className="map-glass" />}
+            {/* Campaign: outside `Watching`, as anyone may press it to have the dice land. */}
+            {dice.overlay}
             {/* Campaign: a banner over the map as an objective marker moves. Every seat sees it. */}
             <FateCallout key={replay === null ? 'game' : 'replay'} state={state} />
             {/* Joined games: a banner when another seat takes an action back (docs/17 7a). */}
@@ -464,7 +470,14 @@ export function App(): JSX.Element {
                   </>
                 ) : null}
                 {/* Campaign: an event's stops. Under the map, over the hand and the player boards. */}
-                <EventStop state={state} cont={cont} />
+                {dice.throwing === 'map' ? null : (
+                  <EventStop
+                    state={state}
+                    cont={cont}
+                    arriving={dice.overlay !== null}
+                    onLanded={dice.onLanded}
+                  />
+                )}
               </Watching>
             </>
           )}

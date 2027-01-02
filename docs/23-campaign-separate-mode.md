@@ -1321,7 +1321,8 @@ Blight Crises are still `events.ts` and the Court's `court.ts`, each now a step 
 - **The map marks the step**: the system the Blight struck, the systems a Vox card changed, and
   at the dice the systems where ships stand with Blight.
 - **The dice** are chips at the head of every stop: the event die's face where one decided it,
-  the cluster and the symbol.
+  the cluster and the symbol. (Since 2027-01-02 the dice themselves are over the chips, and are
+  thrown across the map first: docs/10 section 2ce.)
 - **At the dice** the panel says why they were rolled and lists what follows. With nothing for
   a part of the Crises to do, it says so there: that is the only place a Blight with no ship
   beside it, or a Court with no Vox card, is explained.

@@ -35,11 +35,11 @@ import {
 import type { BlightStrike, EventRoll, EventStep, Policy, QuorumCount } from '@arcs/campaign'
 import { FACES, courtCard, rulesOf } from '@arcs/engine'
 import type { Action, Continue, GameState } from '@arcs/engine'
-import { Fragment } from 'react'
+import { Fragment, useMemo } from 'react'
 
 import { policyArt } from '../campaign-art.js'
 import { courtArt } from '../court-slot.js'
-import { dieArt } from '../dice-art.js'
+import { diceOf, stopThrow } from '../event-dice.js'
 import {
   CRISIS_RULE,
   blightSum,
@@ -55,6 +55,9 @@ import { gameRegistry } from '../registry.js'
 import { store } from '../store.js'
 import { owns } from '../surfaces.js'
 import { colorOf, textOn } from '../theme.js'
+import { battleCube, useThrow } from './Dice3D.js'
+import type { Cube } from './Dice3D.js'
+import { eventCubes } from './EventDice.js'
 
 type Ask = Extract<Continue, { kind: 'ask' }>
 
@@ -70,6 +73,12 @@ function Who({ faction }: { faction: string }): JSX.Element {
 
 const plural = (count: number, one: string, many = `${one}s`): string => `${count} ${count === 1 ? one : many}`
 
+/** What the dice came to is not seen until they land. */
+const waits = (rolling: boolean): string => (rolling ? ' waits' : '')
+
+/** How large the dice are in the panel: as they lie there, and where a throw has to fit. */
+const DICE_SCALE = { lying: 1, thrown: 0.85 }
+
 /** A line in the engine's words, with each player's name as their chip. */
 function Line({ text, factions }: { text: string; factions: readonly string[] }): JSX.Element {
   const parts = withPlaces(text).split(new RegExp(`\\b(${factions.join('|')})\\b`))
@@ -80,7 +89,7 @@ function Line({ text, factions }: { text: string; factions: readonly string[] })
   )
 }
 
-/** The dice as rolled. At the Council the event die's Crises face was not what decided it. */
+/** The dice in words. At the Council the event die's Crises face was not what decided it. */
 function Dice({ roll, from }: { roll: EventRoll; from: 'event' | 'council' | 'stone-speakers' | undefined }): JSX.Element {
   const crises = roll.outcome === 'crises'
   return (
@@ -344,9 +353,20 @@ function CourtStep({
   )
 }
 
-/** Planet-Eater Loose secured: the skirmish dice, and what the hits come to. */
-function SubdueStep({ state, step }: { state: GameState; step: Extract<EventStep, { kind: 'subdue' }> }): JSX.Element {
+/** Planet-Eater Loose secured: the skirmish dice, and what the hits come to once they have landed. */
+function SubdueStep({
+  state,
+  step,
+  dice,
+  rolling,
+}: {
+  state: GameState
+  step: Extract<EventStep, { kind: 'subdue' }>
+  dice: JSX.Element | null
+  rolling: boolean
+}): JSX.Element {
   const name = courtCard(step.card).name
+  const faces = step.rolls.map(({ die, face }) => (FACES[die][face - 1]!.hits > 0 ? 'Hit' : 'Blank'))
   return (
     <div className="es-court">
       <img
@@ -363,12 +383,9 @@ function SubdueStep({ state, step }: { state: GameState; step: Extract<EventStep
           {plural(step.needs, 'hit')} to send it back into the Court deck.
         </p>
         <h3 className="es-h">The roll</h3>
-        <p className="es-skirmish">
-          {step.rolls.map(({ die, face }, i) => (
-            <img key={i} src={dieArt(die, face)} alt={FACES[die][face - 1]!.hits > 0 ? 'Hit' : 'Blank'} />
-          ))}
-        </p>
-        <p className="es-next">
+        {/* A picture once they lie there, in these words, and until then something to press. */}
+        <div {...(rolling ? {} : { role: 'img', 'aria-label': faces.join(', ') })}>{dice}</div>
+        <p className={`es-next${waits(rolling)}`}>
           {plural(step.hits, 'hit')}.{' '}
           {step.hits < step.needs ? (
             'It stays in the Court, and the agents on it stay too.'
@@ -545,22 +562,35 @@ const ACT_BLIGHT_RULE: Readonly<Record<'gates' | 'planets', string>> = {
     'The event die is rolled. In each cluster, one damaged Blight at the planet of the symbol rolled, or, where that planet has Blight, one at each other planet of the cluster without it.',
 }
 
-function ActBlightStep({ state, step }: { state: GameState; step: Extract<EventStep, { kind: 'act-blight' }> }): JSX.Element {
+function ActBlightStep({
+  state,
+  step,
+  dice,
+  rolling,
+}: {
+  state: GameState
+  step: Extract<EventStep, { kind: 'act-blight' }>
+  dice: JSX.Element | null
+  rolling: boolean
+}): JSX.Element {
   return (
     <div className="es-court-body">
       <p className="es-why">
         <strong>{step.part === 'gates' ? 'Setup C.' : 'Setup D.'}</strong> {ACT_BLIGHT_RULE[step.part]} Blight
         is placed while the supply has it.
       </p>
-      <h3 className="es-h">What happened</h3>
-      <ul className="es-lines">
-        {step.lines.map((line, i) => (
-          <li key={i}>
-            <Line text={line} factions={state.factions} />
-          </li>
-        ))}
-      </ul>
-      {step.systems.length > 0 ? <p className="es-quiet">Marked on the map: {step.systems.map(systemName).join(', ')}.</p> : null}
+      {dice}
+      <div className={`es-came${waits(rolling)}`}>
+        <h3 className="es-h">What happened</h3>
+        <ul className="es-lines">
+          {step.lines.map((line, i) => (
+            <li key={i}>
+              <Line text={line} factions={state.factions} />
+            </li>
+          ))}
+        </ul>
+        {step.systems.length > 0 ? <p className="es-quiet">Marked on the map: {step.systems.map(systemName).join(', ')}.</p> : null}
+      </div>
     </div>
   )
 }
@@ -605,10 +635,36 @@ const hasDice = (step: EventStep): boolean =>
  * The panel's three columns: what the step is, with the dice; what happened; and the way on.
  * Exported so a test can render a stop without the frame.
  */
-export function EventStopBody({ state, cont }: { state: GameState; cont: Ask }): JSX.Element {
+export function EventStopBody({
+  state,
+  cont,
+  onLanded,
+}: {
+  state: GameState
+  cont: Ask
+  /** Called as dice thrown in the panel land. */
+  onLanded?: (() => void) | undefined
+}): JSX.Element {
   const step = stepShown(state, cont)
   const roll = campaignState(state).lastEvent
   const head = step === undefined ? { title: 'The event', sub: undefined } : headOf(step)
+  // An event's dice were thrown over the map (`EventDice.tsx`), and lie here as they fell. The others
+  // are thrown here.
+  const thrown = stopThrow(state, cont)
+  const cubes = useMemo<readonly Cube[]>(
+    () =>
+      step?.kind === 'subdue'
+        ? step.rolls.map(battleCube)
+        : eventCubes(step !== undefined && hasDice(step) && roll !== undefined ? diceOf(roll) : (thrown?.dice ?? [])),
+    // What the two are made of changes with the step alone.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [step, roll],
+  )
+  const at = { entry: state.journal.length - 1, thrown: thrown?.where === 'panel' ? thrown.at.thrown : [] }
+  const { rolling, row } = useThrow(cubes, at, {
+    scale: thrown?.where === 'panel' ? DICE_SCALE.thrown : DICE_SCALE.lying,
+    onLanded,
+  })
   const go = cont.actions.filter((a): a is Action => a.type === 'campaign/event-continue')
   const others = cont.actions.filter((a) => a.type !== 'campaign/event-continue')
 
@@ -629,6 +685,7 @@ export function EventStopBody({ state, cont }: { state: GameState; cont: Ask }):
             </>
           )}
         </div>
+        {step?.kind === 'subdue' || step?.kind === 'act-blight' ? null : row}
         {/*
          * The engine never stops on the Crises without a roll. If it did, the way on is still
          * drawn. The Edicts' stops have no dice: the Council's Edicts are chosen, and the roll held
@@ -640,7 +697,7 @@ export function EventStopBody({ state, cont }: { state: GameState; cont: Ask }):
         ) : null}
         {/* A new act's setup rolls the event die for its symbol alone. */}
         {step?.kind === 'act-blight' && step.symbol !== undefined ? (
-          <p className="es-dice">
+          <p className={`es-dice${waits(rolling)}`}>
             <span className="es-die">{step.symbol}</span>
           </p>
         ) : null}
@@ -649,11 +706,11 @@ export function EventStopBody({ state, cont }: { state: GameState; cont: Ask }):
         {step?.kind === 'roll' && roll !== undefined ? <RollStep state={state} step={step} roll={roll} /> : null}
         {step?.kind === 'blight' ? <BlightStep step={step} /> : null}
         {step?.kind === 'court' || step?.kind === 'fate' ? <CourtStep state={state} step={step} /> : null}
-        {step?.kind === 'subdue' ? <SubdueStep state={state} step={step} /> : null}
+        {step?.kind === 'subdue' ? <SubdueStep state={state} step={step} dice={row} rolling={rolling} /> : null}
         {step?.kind === 'edict' ? <EdictStep state={state} step={step} /> : null}
-        {step?.kind === 'act-blight' ? <ActBlightStep state={state} step={step} /> : null}
+        {step?.kind === 'act-blight' ? <ActBlightStep state={state} step={step} dice={row} rolling={rolling} /> : null}
       </div>
-      <div className="es-foot">
+      <div className={`es-foot${waits(rolling)}`}>
         {/* Empath's Vision's rerolls. Nothing else is offered beside going on. */}
         {others.map((a, i) => (
           <button key={`o${i}`} className="ghost" onClick={() => store.apply(a)}>
@@ -679,13 +736,26 @@ export function EventStopBody({ state, cont }: { state: GameState; cont: Ask }):
   )
 }
 
-/** The band under the map that holds a stop. A grid item of the board column, like the trays. */
-export function EventStop({ state, cont }: { state: GameState; cont: Continue }): JSX.Element | null {
+/**
+ * The band under the map that holds a stop. A grid item of the board column, like the trays.
+ * `arriving` is for one that opens as the dice over the map make way for it.
+ */
+export function EventStop({
+  state,
+  cont,
+  arriving = false,
+  onLanded,
+}: {
+  state: GameState
+  cont: Continue
+  arriving?: boolean
+  onLanded?: (() => void) | undefined
+}): JSX.Element | null {
   if (cont.kind !== 'ask' || !owns('event', cont)) return null
   return (
-    <section className="event-band" aria-label="The event">
+    <section className={`event-band${arriving ? ' arriving' : ''}`} aria-label="The event">
       <div className="da-modal event-stop">
-        <EventStopBody state={state} cont={cont} />
+        <EventStopBody state={state} cont={cont} onLanded={onLanded} />
       </div>
     </section>
   )

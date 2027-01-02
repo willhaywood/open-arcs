@@ -507,6 +507,8 @@ describe('Planet-Eater Loose, secured', () => {
     const hit = before.rolls.findIndex((d) => FACES.Skirmish[d.face - 1]!.hits > 0)
     expect(after.rolls[hit]).toEqual(before.rolls[hit])
     expect(after.rolls).toHaveLength(5)
+    // And it says which went back in the cup, for the screen to throw those alone.
+    expect([before.again, after.again]).toEqual([undefined, [0, 1, 2, 3, 4].filter((i) => i !== hit)])
     expect(types(again)).toEqual([GO])
     expect(at(goOn(again).state, PLANET_EATER_LOOSE)).toBe(after.hits >= EATER_HITS ? CourtPile.deck() : CourtPile.slot(2))
 

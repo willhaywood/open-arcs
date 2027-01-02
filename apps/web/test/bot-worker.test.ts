@@ -19,6 +19,8 @@ import type { NewGameOptions } from '@arcs/engine'
 
 import { decide } from '../src/bot-decision.js'
 import type { BotReply, BotRequest } from '../src/bot-decision.js'
+import { THROW_LIMIT_MS } from '../src/dice-throw.js'
+import { AWAY_MS, SAYS_MS } from '../src/event-dice.js'
 
 const BOT_PACE = 1500
 
@@ -123,8 +125,9 @@ function journal(): string[] {
 
 /** Let the pacing timer fire, which puts one decision in flight. */
 function beat(): void {
-  // Twice the pace covers the grace delay after an undo, a load or a dismissed interlude.
-  vi.advanceTimersByTime(BOT_PACE * 2)
+  // Twice the pace covers the grace delay after an undo, a load or a dismissed interlude. A
+  // campaign's event dice are waited for longer, while they are over the map.
+  vi.advanceTimersByTime(Math.max(BOT_PACE * 2, THROW_LIMIT_MS + SAYS_MS + AWAY_MS))
 }
 
 /** `count` bot decisions through the Worker: the timer asks, the Worker answers. */
