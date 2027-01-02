@@ -35,10 +35,11 @@ import {
 import type { BlightStrike, EventRoll, EventStep, Policy, QuorumCount } from '@arcs/campaign'
 import { FACES, courtCard, rulesOf } from '@arcs/engine'
 import type { Action, Continue, GameState } from '@arcs/engine'
-import { Fragment, useMemo } from 'react'
+import { Fragment, useEffect, useMemo, useRef } from 'react'
 
 import { policyArt } from '../campaign-art.js'
 import { courtArt } from '../court-slot.js'
+import { scaleFor } from '../dice-throw.js'
 import { diceOf, stopThrow } from '../event-dice.js'
 import {
   CRISIS_RULE,
@@ -77,7 +78,7 @@ const plural = (count: number, one: string, many = `${one}s`): string => `${coun
 const waits = (rolling: boolean): string => (rolling ? ' waits' : '')
 
 /** How large the dice are in the panel: as they lie there, and where a throw has to fit. */
-const DICE_SCALE = { lying: 1, thrown: 0.85 }
+const DICE_SCALE = { lying: 1, thrown: (px: number): number => scaleFor(px, 0.85) }
 
 /** A line in the engine's words, with each player's name as their chip. */
 function Line({ text, factions }: { text: string; factions: readonly string[] }): JSX.Element {
@@ -383,19 +384,21 @@ function SubdueStep({
           {plural(step.needs, 'hit')} to send it back into the Court deck.
         </p>
         <h3 className="es-h">The roll</h3>
-        {/* A picture once they lie there, in these words, and until then something to press. */}
-        <div {...(rolling ? {} : { role: 'img', 'aria-label': faces.join(', ') })}>{dice}</div>
-        <p className={`es-next${waits(rolling)}`}>
-          {plural(step.hits, 'hit')}.{' '}
-          {step.hits < step.needs ? (
-            'It stays in the Court, and the agents on it stay too.'
-          ) : (
-            <>
-              <Who faction={step.faction} /> gains 3 Power and draws the bottom card of the action discard pile, and{' '}
-              {name} is buried.
-            </>
-          )}
-        </p>
+        <div className="es-fell">
+          {/* A picture once they lie there, in these words, and until then something to press. */}
+          <div {...(rolling ? {} : { role: 'img', 'aria-label': faces.join(', ') })}>{dice}</div>
+          <p className={`es-next${waits(rolling)}`}>
+            {plural(step.hits, 'hit')}.{' '}
+            {step.hits < step.needs ? (
+              'It stays in the Court, and the agents on it stay too.'
+            ) : (
+              <>
+                <Who faction={step.faction} /> gains 3 Power and draws the bottom card of the action discard pile, and{' '}
+                {name} is buried.
+              </>
+            )}
+          </p>
+        </div>
       </div>
     </div>
   )
@@ -579,17 +582,19 @@ function ActBlightStep({
         <strong>{step.part === 'gates' ? 'Setup C.' : 'Setup D.'}</strong> {ACT_BLIGHT_RULE[step.part]} Blight
         is placed while the supply has it.
       </p>
-      {dice}
-      <div className={`es-came${waits(rolling)}`}>
-        <h3 className="es-h">What happened</h3>
-        <ul className="es-lines">
-          {step.lines.map((line, i) => (
-            <li key={i}>
-              <Line text={line} factions={state.factions} />
-            </li>
-          ))}
-        </ul>
-        {step.systems.length > 0 ? <p className="es-quiet">Marked on the map: {step.systems.map(systemName).join(', ')}.</p> : null}
+      <div className="es-fell">
+        {dice}
+        <div className={`es-came${waits(rolling)}`}>
+          <h3 className="es-h">What happened</h3>
+          <ul className="es-lines">
+            {step.lines.map((line, i) => (
+              <li key={i}>
+                <Line text={line} factions={state.factions} />
+              </li>
+            ))}
+          </ul>
+          {step.systems.length > 0 ? <p className="es-quiet">Marked on the map: {step.systems.map(systemName).join(', ')}.</p> : null}
+        </div>
       </div>
     </div>
   )
@@ -661,10 +666,17 @@ export function EventStopBody({
     [step, roll],
   )
   const at = { entry: state.journal.length - 1, thrown: thrown?.where === 'panel' ? thrown.at.thrown : [] }
-  const { rolling, row } = useThrow(cubes, at, {
+  const { rolling, landed, row } = useThrow(cubes, at, {
     scale: thrown?.where === 'panel' ? DICE_SCALE.thrown : DICE_SCALE.lying,
+    sought: true,
     onLanded,
   })
+  // What the dice came to shows under them as they land, which on a phone may be under the way on.
+  // The dice stay in view with it: where there is no room for both, it is the end of it that is not.
+  const detail = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (landed) detail.current?.querySelector('.es-fell')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  }, [landed])
   const go = cont.actions.filter((a): a is Action => a.type === 'campaign/event-continue')
   const others = cont.actions.filter((a) => a.type !== 'campaign/event-continue')
 
@@ -702,7 +714,7 @@ export function EventStopBody({
           </p>
         ) : null}
       </div>
-      <div className="es-detail">
+      <div className="es-detail" ref={detail}>
         {step?.kind === 'roll' && roll !== undefined ? <RollStep state={state} step={step} roll={roll} /> : null}
         {step?.kind === 'blight' ? <BlightStep step={step} /> : null}
         {step?.kind === 'court' || step?.kind === 'fate' ? <CourtStep state={state} step={step} /> : null}

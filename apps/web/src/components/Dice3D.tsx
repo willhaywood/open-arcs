@@ -347,7 +347,9 @@ export function DiceTray({
   thrown,
   seed,
   picks,
+  spent,
   scale,
+  sought = false,
   onLanded,
 }: {
   dice: readonly Cube[]
@@ -355,8 +357,12 @@ export function DiceTray({
   thrown: readonly number[]
   seed: string
   picks?: DicePicks | undefined
-  /** The size they are drawn at, where it is not for the width of the window to say. */
-  scale?: number | undefined
+  /** Dice with nothing left to give, by their places: they lie there dimmed. */
+  spent?: ReadonlySet<number> | undefined
+  /** The size they are drawn at, or what makes it of the room there is, if not as in a battle. */
+  scale?: number | ((px: number) => number) | undefined
+  /** Whether what it is in scrolls to it for a throw: a panel with words over the dice. */
+  sought?: boolean | undefined
   onLanded: () => void
 }): JSX.Element {
   const stage = useRef<HTMLDivElement>(null)
@@ -364,7 +370,8 @@ export function DiceTray({
   const chosen = useRef<readonly number[]>([])
   chosen.current = picks?.chosen ?? []
   const [width, setWidth] = useState(USUAL_WIDTH)
-  const tray = useMemo(() => trayFor(dice.length, width, scale), [dice.length, width, scale])
+  const size = typeof scale === 'function' ? scale(width) : scale
+  const tray = useMemo(() => trayFor(dice.length, width, size), [dice.length, width, size])
 
   useLayoutEffect(() => {
     const el = stage.current
@@ -392,6 +399,8 @@ export function DiceTray({
     if (el.clientWidth !== width && el.clientWidth !== 0) return
     running.current = el.clientWidth === 0 ? undefined : play(scene, thrown, seed, onLanded)
     if (running.current === undefined) onLanded()
+    // It is as tall as it gets now.
+    else if (sought) el.scrollIntoView({ block: 'nearest' })
     return () => {
       running.current?.stop()
       running.current = undefined
@@ -434,7 +443,7 @@ export function DiceTray({
             {dice.map((d, i) => (
               <div
                 key={i}
-                className={`die${locked(i) ? ' locked' : ''}`}
+                className={`die${locked(i) || spent?.has(i) === true ? ' locked' : ''}`}
                 style={{ transform: poses[i]!.die, ['--die-face' as string]: d.color }}
               >
                 {CUBE_FACES.map((side, f) => (
@@ -535,9 +544,17 @@ export function useThrow(
   { entry, thrown }: RolledAt,
   {
     picks,
+    spent,
     scale,
+    sought,
     onLanded,
-  }: { picks?: DicePicks | undefined; scale?: number; onLanded?: (() => void) | undefined } = {},
+  }: {
+    picks?: DicePicks | undefined
+    spent?: ReadonlySet<number>
+    scale?: number | ((px: number) => number) | undefined
+    sought?: boolean
+    onLanded?: (() => void) | undefined
+  } = {},
 ): { rolling: boolean; landed: boolean; row: JSX.Element | null } {
   const seed = seedOf(entry, dice)
   const [landed, setLanded] = useState<string>()
@@ -549,7 +566,9 @@ export function useThrow(
         thrown={rolling ? thrown : []}
         seed={seed}
         picks={picks}
+        spent={spent}
         scale={scale}
+        sought={sought}
         onLanded={() => {
           seenLanding(seed)
           setLanded(seed)
