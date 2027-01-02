@@ -491,6 +491,9 @@ Update rules (below) did not exist yet. So the first lead or pass a game is offe
 An old journal's moves have none, so they replay as they were played, and the next one recorded
 changes the game over on every copy of it, online as well as local.
 
+Nor did saying "I'm done" at a Summit ([23](23-campaign-separate-mode.md) section 61): one more option
+at the floor, and a question beside the one already asked that nobody has to answer.
+
 The old stop had advanced a Partisan's objective in Act I. Replaying one notes where the marker
 should stand (`markerOwed`), and the marked move puts it there, with a line in the log. An objective
 completed only by such an advance is open again. A game past Act I is left as it is, as the end of

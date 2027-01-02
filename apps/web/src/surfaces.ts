@@ -798,6 +798,9 @@ const SUMMIT = [
   'campaign/summit-force',
   'campaign/summit-deal',
   'campaign/summit-pass',
+  // Nothing more to offer, at the floor or before it, or waiting for it.
+  'campaign/summit-done',
+  'campaign/summit-stay',
   'campaign/summit-add',
   'campaign/summit-unadd',
   // Another player brought into the deal being drawn up, or left out of it again.

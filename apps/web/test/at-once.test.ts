@@ -1,15 +1,17 @@
 /**
- * Several players asked at once (`Ask.also`), in a joined game: a campaign's fate choices. Each is
- * shown their own and may answer first, two answers at the same moment both count, and everyone is
- * told who is still choosing.
+ * Several players asked at once (`Ask.also`), in a joined game: a campaign's fate choices, and at a
+ * Summit whether each has anything to offer. Each is shown their own and may answer first, two
+ * answers at the same moment both count, and everyone is told who is still choosing.
  *
  * The games are played against `handle` and `MemoryStore`, so what counts is the server's own answer.
  */
 
 import { campaignOptions, campaignState } from '@arcs/campaign'
-import { applyExternal, asksOf, encodeAction, startGame } from '@arcs/engine'
+import { applyExternal, asksOf, decodeAction, encodeAction, startGame } from '@arcs/engine'
 import type { Action, Ask, FactionId, RuleResult } from '@arcs/engine'
 import { MemoryStore, PING_DELAY, handle } from '@arcs/server'
+import { readFileSync } from 'node:fs'
+import { join as path } from 'node:path'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -96,39 +98,55 @@ describe('who is waited on', () => {
   })
 })
 
+let server: MemoryStore
+let game: Awaited<ReturnType<MemoryStore['create']>>
+let told: string[]
+/** Run just before the server hears the page's next append, as another player's would be. */
+let first: (() => Promise<void>) | undefined
+
+/** A game on a server, `opening` already played. */
+async function serve(options: unknown, seats: readonly FactionId[], opening: readonly string[] = []): Promise<void> {
+  told = []
+  first = undefined
+  server = new MemoryStore({ key: 'public-key', send: async (device) => told.push(device.endpoint) > 0 })
+  game = await server.create(options, seats)
+  for (const [i, entry] of opening.entries()) {
+    const sent = await server.append(game.gameId, token(String(decodeAction(entry)['faction'])), i, entry, 0)
+    if (!sent.ok) throw new Error(`entry ${i} was refused`)
+  }
+  vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = new Request(input as string, init)
+    if (request.url.endsWith('/actions') && first !== undefined) {
+      const other = first
+      first = undefined
+      await other()
+    }
+    return handle(request, server)
+  })
+}
+function close(): void {
+  store.leaveSession()
+  store.reset()
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+}
+
+const token = (faction: string): string => game.seats.find((s) => s.faction === faction)!.seatToken
+const join = (faction: string): Promise<void> => store.joinSession(API, { gameId: game.gameId, seatToken: token(faction) })
+const entries = async (): Promise<readonly string[]> => (await server.read(game.gameId, 0))!.entries
+const now = (): RuleResult => store.getSnapshot()!
+/** A device of each of `seats`, to be told when it is their turn. */
+async function devices(seats: readonly FactionId[]): Promise<void> {
+  for (const faction of seats) {
+    const device = { endpoint: faction, p256dh: 'k', auth: 'a', site: API, gameId: game.gameId }
+    await server.notify(game.gameId, token(faction), device, true)
+  }
+}
+
 describe('a joined game', () => {
-  let server: MemoryStore
-  let game: Awaited<ReturnType<MemoryStore['create']>>
-  let told: string[]
-  /** Run just before the server hears the page's next append, as another player's would be. */
-  let first: (() => Promise<void>) | undefined
+  beforeEach(() => serve(OPTIONS, SEATS))
+  afterEach(close)
 
-  beforeEach(async () => {
-    told = []
-    first = undefined
-    server = new MemoryStore({ key: 'public-key', send: async (device) => told.push(device.endpoint) > 0 })
-    game = await server.create(OPTIONS, SEATS)
-    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
-      const request = new Request(input as string, init)
-      if (request.url.endsWith('/actions') && first !== undefined) {
-        const other = first
-        first = undefined
-        await other()
-      }
-      return handle(request, server)
-    })
-  })
-  afterEach(() => {
-    store.leaveSession()
-    store.reset()
-    vi.useRealTimers()
-    vi.unstubAllGlobals()
-  })
-
-  const token = (faction: string): string => game.seats.find((s) => s.faction === faction)!.seatToken
-  const join = (faction: string): Promise<void> => store.joinSession(API, { gameId: game.gameId, seatToken: token(faction) })
-  const entries = async (): Promise<readonly string[]> => (await server.read(game.gameId, 0))!.entries
-  const now = (): RuleResult => store.getSnapshot()!
   /** Another player's choice, straight to the server. */
   const theirs = async (faction: FactionId): Promise<void> => {
     const { length, takeBacks } = (await server.read(game.gameId, 0))!
@@ -195,16 +213,92 @@ describe('a joined game', () => {
 
   it('tells each of the others once that they are waited on', async () => {
     vi.useFakeTimers()
-    for (const faction of SEATS) {
-      const device = { endpoint: faction, p256dh: 'k', auth: 'a', site: API, gameId: game.gameId }
-      await server.notify(game.gameId, token(faction), device, true)
-    }
+    await devices(SEATS)
     await join('blue')
     await store.apply(choices(now(), 'blue')[0]!)
     await vi.advanceTimersByTimeAsync(PING_DELAY)
     expect(told.splice(0).sort()).toEqual(['red', 'yellow'])
     await join('red')
     await store.apply(choices(now(), 'red')[0]!)
+    await vi.advanceTimersByTimeAsync(PING_DELAY)
+    expect(told).toEqual([])
+  })
+})
+
+describe("a Summit's Negotiations in a joined game", () => {
+  const TABLE: readonly FactionId[] = ['red', 'yellow', 'blue', 'white']
+  /** A campaign as its first Summit opens: the floor is blue's, and white, red and yellow are asked too. */
+  const SUMMIT = JSON.parse(
+    readFileSync(path(import.meta.dirname, '../../../saves/campaigns/magnate-summit-export.json'), 'utf8'),
+  ) as { options: unknown; journal: string[] }
+
+  beforeEach(() => serve(SUMMIT.options, TABLE, SUMMIT.journal))
+  afterEach(close)
+
+  const asked = (): FactionId[] => asksOf(now().continue).map((ask) => ask.faction)
+  /** What the page asks `faction`, by its button. */
+  const button = (faction: FactionId, label: string): Action => {
+    const pick = choices(now(), faction).find((a) => a['label'] === label)
+    if (pick === undefined) throw new Error(`${faction} is not offered ${label}`)
+    return pick
+  }
+  /** Another player says `label`, straight to the server. */
+  const theirs = async (faction: FactionId, label: string): Promise<void> => {
+    const { length, takeBacks } = (await server.read(game.gameId, 0))!
+    expect((await server.append(game.gameId, token(faction), length, encodeAction(button(faction, label)), takeBacks)).ok).toBe(true)
+  }
+
+  it('lets each player say they are done before the floor reaches them', async () => {
+    await join('red')
+    expect(asked()).toEqual(['blue', 'white', 'red', 'yellow'])
+    expect((viewFor(now().continue, seat('red')) as Ask).actions.map((a) => a['label'])).toEqual(["I'm done", 'Stay in'])
+    await store.apply(button('red', "I'm done"))
+    expect(asked()).toEqual(['blue', 'white', 'yellow'])
+    // Then they watch whoever has the floor.
+    expect(canAct(now().continue, seat('red'))).toBe(false)
+    expect(viewFor(now().continue, seat('red'))).toMatchObject({ faction: 'blue', prompt: 'The Summit: you have the floor' })
+  })
+
+  it('keeps a deal being drawn up as others say they are done', async () => {
+    await join('blue')
+    await store.apply(button('blue', 'Offer white a deal'))
+    const add = choices(now(), 'blue').find((a) => a.type === 'campaign/summit-add')!
+    first = () => theirs('red', "I'm done")
+    await store.apply(add)
+    expect(campaignState(now().state).summit).toMatchObject({ deal: { by: 'blue', items: [add['item']] }, done: ['red'] })
+    expect(now().state.journal).toEqual(await entries())
+    expect(await entries()).toHaveLength(SUMMIT.journal.length + 3)
+  })
+
+  it('counts both of two players who say so at the same moment, and the Summit ends on the last pass', async () => {
+    await join('white')
+    first = () => theirs('yellow', "I'm done")
+    await store.apply(button('white', "I'm done"))
+    expect(asked()).toEqual(['blue', 'red'])
+    await theirs('red', "I'm done")
+    await join('blue')
+    await store.apply(button('blue', 'Pass'))
+    expect(campaignState(now().state).summit).toBeUndefined()
+    expect(now().state.log).toContain('The Summit ended')
+  })
+
+  it('takes one as their floor, if it reaches them as they say so', async () => {
+    await join('white')
+    first = () => theirs('blue', 'Pass')
+    await store.apply(button('white', "I'm done"))
+    expect(campaignState(now().state).summit).toMatchObject({ done: ['white'], quiet: 2 })
+    expect(asked()[0]).toBe('red')
+  })
+
+  it('tells each player once, and not again when the floor is theirs', async () => {
+    vi.useFakeTimers()
+    await devices(TABLE)
+    await join('white')
+    await store.apply(button('white', 'Stay in'))
+    await vi.advanceTimersByTimeAsync(PING_DELAY)
+    expect(told.splice(0).sort()).toEqual(['blue', 'red', 'yellow'])
+    await join('red')
+    await store.apply(button('red', 'Stay in'))
     await vi.advanceTimersByTimeAsync(PING_DELAY)
     expect(told).toEqual([])
   })

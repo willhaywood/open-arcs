@@ -18,6 +18,7 @@ import {
   WELL_OF_EMPATHY,
   advance,
   applyExternal,
+  asksOf,
   contentsOf,
   courtSlots,
   heldTokens,
@@ -890,13 +891,13 @@ describe('the Negotiation actions', () => {
 // --- the Negotiations ------------------------------------------------------------------------
 
 describe('the Negotiations', () => {
-  it('the floor starts with the caller: a deal with any one rival, or a pass', () => {
+  it('the floor starts with the caller: a deal with any one rival, a pass, or nothing more to offer', () => {
     const floor = negotiating(table(), 'blue')
     expect(summitOf(floor)?.stage).toBe('negotiations')
     expect(floor.state.log.at(-1)).toBe('The Summit: Negotiations')
     expect(askedOf(floor)).toBe('blue')
     expect(prompt(floor)).toBe('The Summit: you have the floor')
-    expect(labels(floor)).toEqual(['Offer red a deal', 'Offer yellow a deal', 'Offer white a deal', 'Pass'])
+    expect(labels(floor)).toEqual(['Offer red a deal', 'Offer yellow a deal', 'Offer white a deal', 'Pass', "I'm done"])
   })
 
   it('the Summit ends when every player has passed in a row, from wherever the floor was', () => {
@@ -1434,6 +1435,170 @@ function summiteer(ask: { actions: readonly Action[] }, seed: number, i: number)
   // Lean on the Event cards, which are what a Summit is called after.
   return of('campaign/mirror')[0] ?? pool[(seed * 7 + i * 13) % pool.length]!
 }
+
+// --- who is done -----------------------------------------------------------------------------
+
+describe('a player with nothing more to offer', () => {
+  /** `f`'s answer to what they are asked, first or alongside another player. */
+  const say = (r: RuleResult, f: FactionId, label: string | RegExp): RuleResult => {
+    const offers = asksOf(r.continue).find((a) => a.faction === f)?.actions ?? []
+    const pick = offers.find((a) => (typeof label === 'string' ? a['label'] === label : label.test(String(a['label']))))
+    if (pick === undefined) throw new Error(`${f} is not offered "${String(label)}"`)
+    return applyExternal(r, pick, registry)
+  }
+  const everyone = (r: RuleResult): FactionId[] => asksOf(r.continue).map((a) => a.faction)
+  /** Yellow's Summit, and yellow's deal with `rival` offered: a Favor promised. */
+  const offer = (r: RuleResult, by: FactionId, rival: FactionId): RuleResult =>
+    say(say(say(r, by, `Offer ${rival} a deal`), by, `${by} promises ${rival} a Favor`), by, `Offer the deal to ${rival}`)
+
+  it('may say so as the Negotiations open, and with nobody left the Summit ends with the floor', () => {
+    const open = negotiating(table(), 'yellow')
+    // In the order the floor would find them.
+    expect(everyone(open)).toEqual(['yellow', 'blue', 'white', 'red'])
+    for (const ask of asksOf(open.continue).slice(1)) {
+      expect(ask.actions.map((a) => a['label'])).toEqual(["I'm done", 'Stay in'])
+      expect(ask.prompt).toBe('The Summit: anything to offer?')
+    }
+    const first = asksOf(open.continue)[0]!.actions
+    let r = say(open, 'red', "I'm done")
+    expect(r.state.log.at(-1)).toBe('red is done with the Summit')
+    expect(everyone(r)).toEqual(['yellow', 'blue', 'white'])
+    // Yellow is asked exactly what they were.
+    expect(asked(r)).toEqual(first)
+    r = say(say(r, 'blue', "I'm done"), 'white', "I'm done")
+    expect(everyone(r)).toEqual(['yellow'])
+    r = say(r, 'yellow', 'Pass')
+    expect(stopped(r)).toBe(true)
+    expect(r.state.log.at(-1)).toBe('The Summit ended')
+  })
+
+  it('is passed over by the floor, and the rest must still pass in a row', () => {
+    let r = say(negotiating(table(), 'yellow'), 'white', "I'm done")
+    r = say(say(r, 'blue', 'Stay in'), 'red', 'Stay in')
+    expect(everyone(r)).toEqual(['yellow'])
+    r = say(r, 'yellow', 'Pass')
+    expect(everyone(r)).toEqual(['blue'])
+    r = say(r, 'blue', 'Pass')
+    expect(everyone(r)).toEqual(['red'])
+    expect(summitOf(r)?.quiet).toBe(3)
+    // Red's deal starts the count again, and white is passed over each time round.
+    r = say(offer(r, 'red', 'yellow'), 'yellow', 'Refuse it')
+    expect(everyone(r)).toEqual(['yellow'])
+    for (const f of ['yellow', 'blue', 'red'] as const) r = say(r, f, 'Pass')
+    expect(stopped(r)).toBe(true)
+  })
+
+  it('may say so at their own floor, which passes it', () => {
+    for (const players of [2, 3, 4]) {
+      let r = negotiating(table(players), 'yellow')
+      const order = [...SEATS.slice(1, players), 'red' as const]
+      for (const f of order) {
+        expect(askedOf(r)).toBe(f)
+        r = choose(r, "I'm done")
+      }
+      expect(stopped(r)).toBe(true)
+      expect(summitOf(r)).toBeUndefined()
+    }
+  })
+
+  it('leaves the floor with the one player who is not done, until they pass', () => {
+    let r = negotiating(table(3), 'yellow')
+    r = say(say(r, 'blue', "I'm done"), 'red', "I'm done")
+    for (const rival of ['blue', 'red'] as const) {
+      r = say(offer(r, 'yellow', rival), rival, 'Refuse it')
+      expect(everyone(r)).toEqual(['yellow'])
+      expect(prompt(r)).toBe('The Summit: you have the floor')
+    }
+    expect(stopped(say(r, 'yellow', 'Pass'))).toBe(true)
+  })
+
+  it('still answers what is put to them, and with a refusal may come back in', () => {
+    const done = say(negotiating(table(), 'yellow'), 'blue', "I'm done")
+    const put = offer(done, 'yellow', 'blue')
+    expect(labels(put)).toEqual(['Accept the deal', 'Refuse it', 'Refuse it and rejoin'])
+    expect(favors(say(put, 'blue', 'Accept the deal').state, 'blue', 'yellow')).toBe(1)
+
+    // Refused and no more, blue is still passed over.
+    const out = say(put, 'blue', 'Refuse it')
+    expect(askedOf(out)).toBe('white')
+    expect(summitOf(out)).toMatchObject({ done: ['blue'], quiet: 1 })
+    const back = say(put, 'blue', 'Refuse it and rejoin')
+    expect(back.state.log.slice(-2)).toEqual(["blue refused yellow's deal", 'blue is back in the Summit'])
+    expect(askedOf(back)).toBe('blue')
+    expect(labels(back)).toContain('Offer yellow a deal')
+
+    // One who is not done has nothing to come back to.
+    expect(labels(offer(negotiating(table(), 'yellow'), 'yellow', 'blue'))).toEqual(['Accept the deal', 'Refuse it'])
+  })
+
+  it('may say so whatever else is being asked, which goes on as it was', () => {
+    const open = negotiating(table(), 'yellow')
+    const drafting = say(say(open, 'yellow', 'Offer blue a deal'), 'yellow', 'yellow promises blue a Favor')
+    const answering = say(drafting, 'yellow', 'Offer the deal to blue')
+    for (const r of [open, drafting, answering]) {
+      const { also: _, ...before } = asksOf(r.continue)[0]!
+      const next = say(say(r, 'red', "I'm done"), 'white', 'Stay in')
+      const { also = [], ...after } = asksOf(next.continue)[0]!
+      expect(after).toEqual(before)
+      // Blue, who is yet to have the floor, is asked that as well once the deal is not theirs to answer.
+      expect(also.map((a) => a.faction)).toEqual(r === answering ? [] : ['blue'])
+      expect(summitOf(next)?.deal).toEqual(summitOf(r)?.deal)
+    }
+  })
+
+  it('refuses one who is not asked', () => {
+    const then = STOP
+    const open = negotiating(table(), 'yellow')
+    const done = (f: FactionId): Action => ({ type: 'campaign/summit-done', faction: f, then })
+    const stay = (f: FactionId): Action => ({ type: 'campaign/summit-stay', faction: f, then })
+    const waiting = say(open, 'blue', 'Stay in')
+    expect(() => advance(waiting.state, done('blue'), registry)).toThrow('blue is not asked whether they are done')
+    expect(() => advance(waiting.state, stay('blue'), registry)).toThrow('blue is not asked whether they stay in')
+    expect(() => advance(open.state, stay('yellow'), registry)).toThrow('yellow is not asked whether they stay in')
+    const drafting = say(open, 'yellow', 'Offer blue a deal')
+    expect(() => advance(drafting.state, done('yellow'), registry)).toThrow('yellow is not asked whether they are done')
+    expect(() => advance(called(table()).state, done('blue'), registry)).toThrow('the Negotiations have not opened')
+  })
+
+  it('ends every Summit whoever answers first, and the same answers give the same game', () => {
+    const seen = { done: 0, early: 0, stayed: 0, rejoined: 0, dealt: 0 }
+    for (const players of [2, 3, 4]) {
+      for (let seed = 1; seed <= 60; seed++) {
+        let x = seed * 7919 + players
+        const random = (n: number): number => {
+          x = (Math.imul(x, 1103515245) + 12345) & 0x7fffffff
+          return (x >> 8) % n
+        }
+        const start = negotiating(table(players), SEATS[seed % players]!)
+        let r = start
+        const answers: Action[] = []
+        for (let i = 0; i < 600 && !stopped(r); i++) {
+          const asks = asksOf(r.continue)
+          const { done = [] } = summitOf(r)!
+          const ask = asks[random(asks.length)]!
+          // Nobody who is done has the floor, and nobody is asked two things.
+          if (asks[0]!.prompt === 'The Summit: you have the floor') expect(done).not.toContain(asks[0]!.faction)
+          expect(new Set(asks.map((a) => a.faction)).size).toBe(asks.length)
+          for (const a of asks.slice(1)) expect(done).not.toContain(a.faction)
+          const wanted = ask.actions.filter((a) => !['campaign/summit-pass', 'campaign/summit-drop'].includes(a.type))
+          const offers = ask.actions.find((a) => a.type === 'campaign/summit-propose')
+          const from = random(3) > 0 && wanted.length > 0 ? wanted : ask.actions
+          const action = offers !== undefined && random(2) === 0 ? offers : from[random(from.length)]!
+          if (action.type === 'campaign/summit-done') seen[ask === asks[0] ? 'done' : 'early'] += 1
+          if (action.type === 'campaign/summit-stay') seen.stayed += 1
+          if (action['rejoin'] === true) seen.rejoined += 1
+          if (action.type === 'campaign/summit-accept') seen.dealt += 1
+          answers.push(action)
+          r = applyExternal(r, action, registry)
+        }
+        expect(stopped(r), `${players}p seed ${seed}`).toBe(true)
+        const again = answers.reduce((next, a) => applyExternal(next, a, registry), start)
+        expect(again.state.log).toEqual(r.state.log)
+      }
+    }
+    for (const [what, n] of Object.entries(seen)) expect(n, what).toBeGreaterThan(10)
+  })
+})
 
 describe('whole games with Summits in them', () => {
   it('the pieces add up after every answer, a Summit always ends, and every save replays', () => {

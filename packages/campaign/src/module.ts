@@ -308,6 +308,7 @@ import {
   performCompose,
   performConsent,
   performDeal,
+  performDone,
   performDrop,
   performBring,
   performBroker,
@@ -331,6 +332,7 @@ import {
   performReturn,
   performRevive,
   performSettle,
+  performStay,
   performSummitLeave,
   performUnadd,
   performWithhold,
@@ -1173,6 +1175,10 @@ const ACTIONS = {
         return performBrokerDrop(state, action)
       case 'campaign/summit-pass':
         return performPass(state, action)
+      case 'campaign/summit-done':
+        return performDone(state, action)
+      case 'campaign/summit-stay':
+        return performStay(state, action)
       case 'campaign/summit-deal':
         return performDeal(state, action)
       case 'campaign/summit-compose':
