@@ -4392,7 +4392,8 @@ button.pb-mini-tally:is(:hover, :focus-visible, [aria-expanded='true']) b {
   background: #000;
 }
 /* Not merely disabled: this source is not allowed to touch these, and that has to read at a
-   glance next to the ones it can. On the faces, as fading the die itself would flatten it. */
+   glance next to the ones it can. A raid's dice are this way too once their keys are spent. On the
+   faces, as fading the die itself would flatten it. */
 .die.locked .die-side,
 .die.locked .die-edge,
 .die.locked .die-core {
@@ -6888,22 +6889,6 @@ button.pb-mini-tally:is(:hover, :focus-visible, [aria-expanded='true']) b {
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--gold);
-}
-.raid-keys {
-  display: inline-flex;
-  gap: 3px;
-}
-/* The dice that earned the keys, at the size the battle tray shows them. */
-.raid-die {
-  width: 30px;
-  height: 30px;
-  border-radius: 5px;
-  display: block;
-}
-/* A die whose keys have all been spent stays in place, so the roll still reads as it landed. */
-.raid-die.spent {
-  opacity: 0.25;
-  filter: grayscale(1);
 }
 /* A card and its magnifier, the reader sitting on the corner of the card it reads. */
 .raid-slot,
@@ -12025,6 +12010,8 @@ button.portal-secret:hover {
     gap: 6px;
     padding: 10px 10px 0;
     overflow-y: auto;
+    /* The foot with two ways on: the dice, and what they came to, are scrolled to clear of it. */
+    scroll-padding-bottom: 76px;
     border-width: 1px 0 0;
     border-radius: 0;
   }

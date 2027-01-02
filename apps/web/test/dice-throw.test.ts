@@ -20,6 +20,7 @@ import {
   rolledAt,
   throwDepth,
   throwDice,
+  scaleFor,
   trayFor,
   trayHeight,
 } from '../src/dice-throw.js'
@@ -165,6 +166,12 @@ describe('the tray the dice end up in', () => {
       expect(onScreen(tray, [0, near, 0])[0]).toBeGreaterThanOrEqual(0)
       expect(onScreen(tray, [tray.width, near, 0])[0]).toBeLessThanOrEqual(px)
     }
+  })
+
+  it('is drawn smaller where there is less room, to a size that can be read, and no larger than asked', () => {
+    expect([1000, 560, 420, 336, 200].map((px) => scaleFor(px))).toEqual([1, 1, 0.75, 0.6, 0.6])
+    expect([1000, 476, 420, 200].map((px) => scaleFor(px, 0.85))).toEqual([0.85, 0.85, 0.75, 0.6])
+    expect(trayFor(4, 420).scale).toBe(0.75)
   })
 
   it('keeps a row in the order of the roll, and starts another when one is full', () => {

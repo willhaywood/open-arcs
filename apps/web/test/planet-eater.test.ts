@@ -6,6 +6,9 @@
  * Each question is the rules' own, rendered to markup with no browser.
  */
 
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
 import { ON_BREAKING_WORLDS, campaignOptions, campaignState, fatesForSeats, withCampaignState } from '@arcs/campaign'
 import {
   CourtPile,
@@ -95,6 +98,21 @@ describe("Planet-Eater Loose's dice, in the event panel", () => {
     // What they come to, and the buttons.
     expect(html.match(/class="es-(next|foot) waits"/g)).toHaveLength(2)
     expect(html).not.toMatch(/Hit|Blank/)
+  })
+
+  it('are in one box with what they come to, which a phone scrolls to clear of the foot', () => {
+    const html = panel(rolling(4, (n) => n === 3))
+    const from = html.indexOf('<div class="es-fell">')
+    expect(html.indexOf('When Secured')).toBeLessThan(from)
+    // Nothing between the two closes the box.
+    const between = html.slice(from + '<div class="es-fell">'.length, html.indexOf('<p class="es-next'))
+    expect(between).toContain('dice-tray')
+    let open = 1
+    for (const [tag] of between.matchAll(/<\/?div/g)) expect((open += tag === '<div' ? 1 : -1)).toBeGreaterThan(0)
+    const css = readFileSync(join(import.meta.dirname, '../src/styles.css'), 'utf8')
+    const room = /\.da-modal\.event-stop \{[^}]*overflow-y: auto;[^}]*scroll-padding-bottom: (\d+)px/.exec(css)
+    // Its two buttons, one on two lines, and the padding around them.
+    expect(Number(room?.[1])).toBeGreaterThanOrEqual(74)
   })
 
   it('are said in words once they have landed, with what the hits come to', () => {

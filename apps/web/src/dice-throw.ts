@@ -90,8 +90,13 @@ export interface Tray {
   readonly places: readonly (readonly [number, number])[]
 }
 
+/** The smallest the dice are drawn, for their faces to be read. */
+export const SMALLEST = 0.6
+/** What a tray with `px` of room is drawn at: smaller in a narrow window, and `most` in a wide one. */
+export const scaleFor = (px: number, most = 1): number => Math.min(most, Math.max(SMALLEST, px / 560))
+
 /** The tray for so many dice in a window with `px` of room, drawn to fit it or at a size of its own. */
-export function trayFor(count: number, px: number, scale = Math.min(1, Math.max(0.6, px / 560))): Tray {
+export function trayFor(count: number, px: number, scale = scaleFor(px)): Tray {
   const span = px / scale
   // The near edge is drawn wider than the far one, and has to fit.
   const width = Math.floor(span * 0.9)

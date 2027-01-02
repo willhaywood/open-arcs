@@ -12,16 +12,19 @@
  */
 
 import { courtCard, parseFigureId, tallyOf } from '@arcs/engine'
-import type { Action, Continue, DieRoll, DieType, GameState } from '@arcs/engine'
+import type { Action, Continue, DieRoll, GameState } from '@arcs/engine'
 import { useState } from 'react'
 
 import { courtArt } from '../court-slot.js'
-import { dieArt } from '../dice-art.js'
+import { SMALLEST } from '../dice-throw.js'
 import { named, playerName } from '../names.js'
 import { store } from '../store.js'
 import { useModalDrag } from '../modal-drag.js'
 import { colorName, colorOf, figureArt } from '../theme.js'
+import { faceWords } from './Battle.js'
 import { CardZoom } from './CardZoom.js'
+import { battleCube, useThrow } from './Dice3D.js'
+import { SHORT_QUERY, useMedia } from './map-touch.js'
 import { asset } from '../assets.js'
 import { tokenArt } from '../golems.js'
 
@@ -46,34 +49,30 @@ function Price({ n }: { n: number }): JSX.Element {
 /**
  * The keys still to spend, shown as the dice that earned them.
  *
- * These are the actual faces this battle rolled — the same art the battle tray showed a moment
- * ago — so the purse is the player's own roll rather than a tally of invented tokens. Only the
- * dice that came up keys are here; the rest of the roll has already been spent as damage.
+ * These are the dice this battle rolled, lying in the tray the battle window had them in, so the
+ * purse is the player's own roll rather than a tally of invented tokens. They are not thrown: they
+ * were a moment ago, and again would look like another roll. Only the dice that came up keys are
+ * here; the rest of the roll has already been spent as damage.
  *
  * A die dims once **all** of its keys are gone, which is why the run is accumulated rather than
  * counted: the two-key face is still worth something after one of its keys has been spent.
  */
 function Purse({ dice, keys }: { dice: readonly DieRoll[]; keys: number }): JSX.Element | null {
   const earners = dice.filter((d) => tallyOf([d]).keys > 0)
-  if (earners.length === 0) return null
-
   let left = keys
+  const spent = new Set<number>()
+  earners.forEach((d, i) => {
+    if (left <= 0) spent.add(i)
+    left -= tallyOf([d]).keys
+  })
+  // A phone on its side has no height to spare over the goods.
+  const scale = useMedia(SHORT_QUERY) ? SMALLEST : undefined
+  const { row } = useThrow(earners.map(battleCube), { entry: 0, thrown: [] }, { spent, scale })
+  if (row === null) return null
   return (
-    <span className="raid-keys" title={`${keys} key${keys === 1 ? '' : 's'} to spend`}>
-      {earners.map((d, i) => {
-        const worth = tallyOf([d]).keys
-        const spent = left <= 0
-        left -= worth
-        return (
-          <img
-            key={i}
-            className={`raid-die${spent ? ' spent' : ''}`}
-            src={dieArt(d.die as DieType, d.face)}
-            alt=""
-          />
-        )
-      })}
-    </span>
+    <div role="img" aria-label={earners.map((d, i) => `${faceWords(d)}${spent.has(i) ? ' (spent)' : ''}`).join('; ')}>
+      {row}
+    </div>
   )
 }
 
@@ -133,12 +132,13 @@ export function RaidModal({ state, cont }: { state: GameState; cont: Continue })
             <span style={{ color: colorOf(ctx.enemy as never) }}>{colorName(ctx.enemy)}</span>
           </span>
           <span className="raid-purse">
-            <Purse dice={ctx.dice ?? []} keys={ctx.keys} />
             <em>
               {ctx.keys} key{ctx.keys === 1 ? '' : 's'} to spend
             </em>
           </span>
         </div>
+
+        <Purse dice={ctx.dice ?? []} keys={ctx.keys} />
 
         {shelf('Resources', resources, (a) => {
           // A resource by its type, or in a campaign a Golem by the face it shows.
