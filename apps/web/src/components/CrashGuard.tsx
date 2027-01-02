@@ -6,14 +6,18 @@
  * server. So this says that, and has the ways on: to load the page again, to keep a copy of the
  * game, and to leave it, since a game that cannot be drawn would fail again at every load.
  *
+ * What went wrong is reported by itself (`reports.ts`), and the player can say what they were doing.
+ *
  * It catches what goes wrong in drawing only. An error in a click leaves the page as it was.
  */
 
 import { Component } from 'react'
-import type { ReactNode } from 'react'
+import type { ErrorInfo, ReactNode } from 'react'
 
+import { reportCrash } from '../reports.js'
 import { saveGame } from '../save-file.js'
 import { store } from '../store.js'
+import { ReportButton } from './Report.js'
 
 export class CrashGuard extends Component<{ children: ReactNode }, { error: unknown }> {
   override state: { error: unknown } = { error: undefined }
@@ -21,6 +25,10 @@ export class CrashGuard extends Component<{ children: ReactNode }, { error: unkn
   static getDerivedStateFromError(error: unknown): { error: unknown } {
     // Something, whatever was thrown, as this is also what says that anything was.
     return { error: error ?? 'unknown' }
+  }
+
+  override componentDidCatch(error: unknown, info: ErrorInfo): void {
+    reportCrash(error, info.componentStack)
   }
 
   override render(): ReactNode {
@@ -64,6 +72,7 @@ export function CrashScreen({ error }: { error: unknown }): JSX.Element {
             Leave this game
           </button>
         ) : null}
+        <ReportButton className="ghost">Report</ReportButton>
       </div>
       {playing ? (
         <p className="crash-note">

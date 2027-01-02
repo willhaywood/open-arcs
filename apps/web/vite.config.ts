@@ -1,3 +1,4 @@
+import { sentryVitePlugin } from '@sentry/bundler-plugins/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
@@ -9,6 +10,29 @@ import { defineConfig } from 'vite'
  */
 declare const process: { readonly env: Readonly<Record<string, string | undefined>> }
 
+/*
+ * Gives Sentry the source maps, so that a crash in the built site names the code it was in (docs/33).
+ * They are taken out of the build again. Only a deploy has the token, and one that cannot reach
+ * Sentry still goes out.
+ */
+const token = process.env['SENTRY_AUTH_TOKEN']
+const release = process.env['VITE_SENTRY_RELEASE']
+const sourceMaps =
+  token === undefined || token === ''
+    ? []
+    : [
+        sentryVitePlugin({
+          org: 'will-haywood',
+          project: 'open-arcs',
+          authToken: token,
+          ...(release === undefined ? {} : { release: { name: release } }),
+          // All of them, as the bot worker's is not sent and would stay.
+          sourcemaps: { delete: true },
+          telemetry: false,
+          errorHandler: (error) => console.warn(`Source maps were not sent: ${error.message}`),
+        }),
+      ]
+
 export default defineConfig({
   /*
    * GitHub Pages serves a project site from `/<repo>/`, not from the domain root, so every asset URL
@@ -19,7 +43,7 @@ export default defineConfig({
    * needs no code change — only a different value.
    */
   base: process.env['BASE_PATH'] ?? '/',
-  plugins: [react()],
+  plugins: [react(), ...sourceMaps],
   server: {
     port: 5173,
     // Allow importing the engine package's source from the monorepo root.

@@ -126,4 +126,6 @@ export interface Env {
   readonly GAMES: DurableObjectNamespace
   /** The key pair notifications are signed with, a secret. Without it they are off (`webPush`). */
   readonly VAPID_KEYS?: string
+  /** Where the page's reports go (`forwardReport`). Without it none are taken. */
+  readonly SENTRY_DSN?: string
 }

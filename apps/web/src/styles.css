@@ -848,7 +848,8 @@ button.turn-meta:is(:hover, [aria-expanded='true']) {
 .topbar .menu-only {
   display: none;
 }
-.menu-toggle svg {
+.menu-toggle svg,
+.topbar .bar-only {
   display: block;
 }
 .toolbar-menu {
@@ -879,6 +880,9 @@ button.turn-meta:is(:hover, [aria-expanded='true']) {
   }
   .topbar .menu-only {
     display: block;
+  }
+  .topbar .bar-only {
+    display: none;
   }
 }
 /*
@@ -1052,6 +1056,21 @@ button.turn-meta:is(:hover, [aria-expanded='true']) {
   display: inline-flex;
   align-items: center;
   gap: 5px;
+}
+.ng-attrib-report {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  text-decoration-color: var(--line);
+  cursor: pointer;
+}
+.ng-attrib-report:hover {
+  color: var(--gold);
+  text-decoration-color: var(--gold-dim);
 }
 .ng-gh-mark {
   flex: none;
@@ -10887,6 +10906,65 @@ button.portal-secret:hover {
   font-family: ui-monospace, Menlo, monospace;
   font-size: 11px;
   overflow-wrap: anywhere;
+}
+
+/* --- the report window (Report) ---------------------------------------------------------------- */
+.da-modal.report {
+  width: min(460px, 100%);
+  border-color: var(--gold-dim);
+}
+.report.da-modal::before {
+  background: linear-gradient(90deg, transparent, var(--gold), transparent);
+}
+.report .da-title {
+  margin: 0 0 12px;
+  color: var(--gold);
+}
+.report textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text);
+  font-family: inherit;
+  /* An iPhone zooms in on a field with smaller text. */
+  font-size: 16px;
+  line-height: 1.45;
+  resize: vertical;
+}
+.report textarea:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: -1px;
+}
+.report p {
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.report p a {
+  color: inherit;
+}
+.report p.report-failed {
+  color: #ef7361;
+}
+.report-ways {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 16px;
+}
+.report-ways .il-continue {
+  padding: 10px 24px;
+}
+.report-ways .il-continue:disabled {
+  opacity: 0.4;
+  filter: none;
+  cursor: default;
 }
 
 /* --- phones ------------------------------------------------------------------

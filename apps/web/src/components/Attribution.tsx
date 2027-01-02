@@ -7,7 +7,7 @@
  * is deployed and the link is passed around, the disclaimer belongs on the page.
  *
  * The line is short on purpose and the detail is one click away. Two links, because they answer two
- * different questions:
+ * different questions, and the report window for whoever cannot get as far as a game:
  *
  *   - **Notices & credits** — what is *not* covered by this repository's MIT licence. Arcs, its
  *     artwork, its card text and its name belong to Buried Giant Studios, and the notices file is
@@ -25,6 +25,9 @@
  * Gold on hover rather than `--accent`, following `.newgame-load .ghost` immediately above it.
  * docs/10 reserves the blue for what is live in the game itself.
  */
+
+import { reportsOn } from '../instrument.js'
+import { ReportButton } from './Report.js'
 
 const REPO = 'https://github.com/willhaywood/open-arcs'
 const NOTICES = `${REPO}/blob/main/THIRD-PARTY-NOTICES.md`
@@ -78,6 +81,14 @@ export function Attribution(): JSX.Element {
           <GitHubMark />
           Source on GitHub
         </a>
+        {reportsOn() ? (
+          <>
+            <span className="ng-attrib-sep" aria-hidden="true">
+              ·
+            </span>
+            <ReportButton className="ng-attrib-report">Report a problem</ReportButton>
+          </>
+        ) : null}
       </p>
     </footer>
   )

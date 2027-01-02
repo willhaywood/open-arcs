@@ -42,6 +42,7 @@ import { PlayedCards } from './components/PlayedCards.js'
 import { PlayerBoards } from './components/PlayerBoards.js'
 import { ReplayBar, ReplayOffer, ReplayTurns } from './components/Replay.js'
 import { SeatBadge } from './components/SeatBadge.js'
+import { ReportButton, ReportMark } from './components/Report.js'
 import { HavenSecret, RumorLook } from './components/Rumors.js'
 import { PortalSecret, SecretCover } from './components/SecretCover.js'
 import { TurnMeta } from './components/TurnMeta.js'
@@ -387,6 +388,9 @@ export function App(): JSX.Element {
                 New game
               </button>
             )}
+            <ReportButton className="ghost" title="Report a problem">
+              <ReportMark />
+            </ReportButton>
           </div>
           {namesOpen && seatView.kind === 'hotseat' ? (
             <NamesForm

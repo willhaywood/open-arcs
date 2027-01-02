@@ -285,8 +285,8 @@ rule 2. That is the whole point of writing the rules down before the code exists
 
 The client and the API are deployed together, as a single Worker: `wrangler.toml` declares
 `apps/web/dist` as its assets, and asset routing serves a file when the path matches one and falls
-through to the Worker when it does not. `run_worker_first = ["/games", "/games/*"]` pins the API
-routes so that fall-through is a guarantee rather than a coincidence.
+through to the Worker when it does not. `run_worker_first` pins the API routes, and `/reports`
+(docs/33), so that fall-through is a guarantee rather than a coincidence.
 
 The earlier assumption was two origins — a static host for the client, a Worker for the API — and
 that assumption is what produced the CORS header, the preflight on every append, and
